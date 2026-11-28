@@ -233,8 +233,6 @@ document.addEventListener("DOMContentLoaded", () => {
       <button type="button" id="logoutBtn">Log Out</button>
     `;
 
-    await loadMySubmissions(user.id);
-
     $("logoutBtn")?.addEventListener("click", async () => {
       const { error } = await supabase.auth.signOut();
       if (error) return alert(error.message);
@@ -242,6 +240,8 @@ document.addEventListener("DOMContentLoaded", () => {
       updateAccountUI(null);
       closeModal();
     });
+
+    await loadMySubmissions(user.id);
   }
 
   $("accountBtn")?.addEventListener("click", openAccount);
@@ -570,20 +570,32 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (!id || !["accepted", "rejected"].includes(status)) return;
 
-      button.disabled = true;
+      const entry = button.closest(".admin-entry");
+      if (!entry) return;
+
+      entry.querySelectorAll("button").forEach(btn => {
+        btn.disabled = true;
+      });
+
+      // Убираем заявку с экрана сразу
+      entry.remove();
+
+      const list = $("adminSubmissionsList");
+
+      if (list && !list.querySelector(".admin-entry")) {
+        list.innerHTML = "<p>No pending submissions.</p>";
+      }
 
       const { error } = await supabase
         .from("noomi_submissions")
         .update({ status })
-        .eq("id", id);
+        .eq("id", id)
+        .eq("status", "pending");
 
       if (error) {
         alert("Could not update submission: " + error.message);
-        button.disabled = false;
-        return;
+        await loadAdminSubmissions();
       }
-
-      await loadAdminSubmissions();
     });
   }
 
@@ -598,6 +610,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const { data, error } = await supabase
       .from("noomi_submissions")
       .select("*")
+      .eq("status", "pending")
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -606,7 +619,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (!data?.length) {
-      list.innerHTML = "<p>No submissions yet.</p>";
+      list.innerHTML = "<p>No pending submissions.</p>";
       return;
     }
 
@@ -621,25 +634,28 @@ document.addEventListener("DOMContentLoaded", () => {
       return `
         <div class="admin-entry">
           <h3>${escapeHTML(item.element)}</h3>
+
           <p>
             ${validTikTok
               ? `<a href="${escapeHTML(item.tiktok)}" target="_blank" rel="noopener noreferrer">Open TikTok video</a>`
               : "Invalid TikTok link"}
           </p>
+
           <p>Notes: ${escapeHTML(item.notes || "None")}</p>
           <p>User ID: ${escapeHTML(item.user_id || "Unknown")}</p>
           <p>Date: ${escapeHTML(date)}</p>
-          <p>Status: <strong>${escapeHTML(item.status || "pending")}</strong></p>
-          ${item.status === "pending" ? `
-            <button data-submission-id="${escapeHTML(item.id)}" data-status="accepted">Accept</button>
-            <button data-submission-id="${escapeHTML(item.id)}" data-status="rejected">Reject</button>
-          ` : ""}
+          <p>Status: <strong>Pending</strong></p>
+
+          <button data-submission-id="${escapeHTML(item.id)}" data-status="accepted">Accept</button>
+          <button data-submission-id="${escapeHTML(item.id)}" data-status="rejected">Reject</button>
         </div>
       `;
     }).join("");
   }
 
+  // =========================
   // EDIT / DELETE PLAYERS
+  // =========================
 
   $("adminPlayersList")?.addEventListener("click", async event => {
     const editId = event.target.dataset.editPlayer;
@@ -683,7 +699,9 @@ document.addEventListener("DOMContentLoaded", () => {
     await loadData();
   });
 
+  // =========================
   // EDIT / DELETE ELEMENTS
+  // =========================
 
   $("adminElementsList")?.addEventListener("click", async event => {
     const editId = event.target.dataset.editElement;
