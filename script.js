@@ -139,9 +139,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
           if (error) throw error;
 
-          message.textContent = data.session
-            ? "Account created successfully!"
-            : "Account created successfully!";
+          message.textContent = "Account created successfully!";
         } else {
           const { data, error } =
             await supabase.auth.signInWithPassword({
@@ -742,7 +740,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // =========================
-  // SUBMIT A RECORD
+  // SUBMIT A RECORD - TIKTOK ONLY
   // =========================
 
   async function openRecordForm() {
@@ -770,11 +768,13 @@ document.addEventListener("DOMContentLoaded", () => {
           <label for="recordElement">Element</label>
           <input id="recordElement" type="text" required>
 
-          <label for="youtubeLink">YouTube</label>
-          <input id="youtubeLink" type="url" placeholder="https://youtu.be/">
-
           <label for="tiktokLink">TikTok</label>
-          <input id="tiktokLink" type="url" placeholder="https://www.tiktok.com/">
+          <input
+            id="tiktokLink"
+            type="url"
+            placeholder="https://www.tiktok.com/"
+            required
+          >
 
           <label for="recordNotes">Notes or comments (OPTIONAL)</label>
           <textarea id="recordNotes" rows="5"></textarea>
@@ -792,30 +792,21 @@ document.addEventListener("DOMContentLoaded", () => {
       event.preventDefault();
 
       const element = $("recordElement").value.trim();
-      const youtube = $("youtubeLink").value.trim();
       const tiktok = $("tiktokLink").value.trim();
       const notes = $("recordNotes").value.trim();
 
       const message = $("recordFormMessage");
 
-      const validYouTube =
-        !youtube || /^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(youtube);
-
       const validTikTok =
-        !tiktok || /^https:\/\/(www\.)?tiktok\.com\//i.test(tiktok);
+        /^https:\/\/(www\.)?tiktok\.com\//i.test(tiktok);
 
       if (!element) {
         message.textContent = "Please enter an element.";
         return;
       }
 
-      if (!youtube && !tiktok) {
-        message.textContent = "Please add a YouTube or TikTok link.";
-        return;
-      }
-
-      if (!validYouTube || !validTikTok) {
-        message.textContent = "Please enter valid YouTube and TikTok links.";
+      if (!validTikTok) {
+        message.textContent = "Please enter a valid TikTok link.";
         return;
       }
 
@@ -826,13 +817,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
         saved.push({
           element,
-          youtube,
           tiktok,
           notes,
+          user_id: data.session.user.id,
           date: new Date().toISOString()
         });
 
-        localStorage.setItem("noomiSubmissions", JSON.stringify(saved));
+        localStorage.setItem(
+          "noomiSubmissions",
+          JSON.stringify(saved)
+        );
 
         message.textContent =
           "Saved on this device. Online submission is not connected yet.";
