@@ -1,4 +1,4 @@
-<!DOCTYPE html>                                                                                                                                                                                                                                     <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -83,9 +83,20 @@
       Player Ranking
     </button>
 
-    <button id="elementsTab" class="list-tab">
-      Elements Ranking
-    </button>
+    <div class="elements-dropdown-wrapper">
+
+      <button id="elementsTab" class="list-tab elements-dropdown-btn">
+        Elements Ranking
+        <span id="elementsArrow">⌄</span>
+      </button>
+
+      <div id="elementsSubmenu" class="elements-submenu hidden">
+        <button id="backToBackBtn">Back to Back List</button>
+        <button id="frontToFrontBtn">Front to Front List</button>
+        <button id="gradusyBtn">Градусы List</button>
+      </div>
+
+    </div>
   </div>
 
   <!-- PLAYER RANKING -->
@@ -249,15 +260,7 @@
   <span>COMMUNITY PROJECT</span>
 </footer>
 
-<footer>
-  <span>GLOBAL NOOMIPLAYER LIST</span>
-  <span>COMMUNITY PROJECT</span>
-</footer>
-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./script.js?v=7"></script>
 </body>
 </html>
-
-</body>
-</html>                                                                                                              
