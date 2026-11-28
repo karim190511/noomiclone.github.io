@@ -1,6 +1,6 @@
 document.addEventListener("DOMContentLoaded", () => {
   const SUPABASE_URL = "https://tfrzhswlmtjsnyomqk.supabase.co";
-const SUPABASE_KEY = "ВСТАВЬ_СВОЙ_PUBLISHABLE_KEY";
+const SUPABASE_KEY = "sb_publishable_Xlbgc2KzoELblAov_BOkCA_wacCGPZz";
 
 const supabase = window.supabase.createClient(
   SUPABASE_URL,
