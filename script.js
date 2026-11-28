@@ -396,48 +396,192 @@ const supabase = window.supabase.createClient(
 
   $("submitRecordBtn")?.addEventListener("click", openRecordForm);
 
-  // =========================
+// =========================
   // SIGN IN / SIGN UP
+  // SUPABASE AUTHENTICATION
   // =========================
 
-  function openAuthForm(type) {
-    if (!authModal || !authContent) return;
+  function updateAccountUI(user) {
+    if ($("accountBtn")) {
+      $("accountBtn").textContent = user
+        ? (user.user_metadata?.username || "Account")
+        : "Sign in";
+    }
+
+    if ($("signInBtn")) {
+      $("signInBtn").style.display = user ? "none" : "";
+    }
+
+    if ($("signUpBtn")) {
+      $("signUpBtn").style.display = user ? "none" : "";
+    }
+  }
+
+  function openAuthForm(type = "signin") {
+    closeMenu();
 
     const isSignup = type === "signup";
-
-    authContent.innerHTML = `
-      <div class="auth-form">
-        <h2>${isSignup ? "Create an account" : "Sign in"}</h2>
-
-        <form id="accountForm">
-          <label>Email</label>
-          <input type="email" placeholder="Your email" required>
-
-          <label>Password</label>
-          <input type="password" placeholder="Your password" required>
-
-          <button type="submit">
-            ${isSignup ? "Sign up" : "Sign in"}
-          </button>
-
-          <p id="accountMessage">
-            Account registration is not connected yet.
-          </p>
-        </form>
-      </div>
-    `;
 
     show(authModal);
     document.body.style.overflow = "hidden";
 
-    $("accountForm")?.addEventListener("submit", event => {
+    authContent.innerHTML = `
+      <h2>${isSignup ? "Create account" : "Sign in"}</h2>
+
+      <form id="authForm">
+        <input
+          id="authEmail"
+          type="email"
+          placeholder="Email"
+          autocomplete="email"
+          required
+        >
+
+        ${isSignup ? `
+          <input
+            id="authUsername"
+            type="text"
+            placeholder="Username"
+            autocomplete="username"
+            minlength="3"
+            maxlength="20"
+            required
+          >
+        ` : ""}
+
+        <input
+          id="authPassword"
+          type="password"
+          placeholder="${isSignup ? "Create Password" : "Password"}"
+          autocomplete="${isSignup ? "new-password" : "current-password"}"
+          minlength="6"
+          required
+        >
+
+        <button type="submit" id="authSubmitBtn">
+          ${isSignup ? "Create Account" : "Sign In"}
+        </button>
+      </form>
+
+      <p id="authMessage"></p>
+
+      <p>
+        ${isSignup ? "Already have an account?" : "Don't have an account?"}
+        <button type="button" id="switchAuthBtn">
+          ${isSignup ? "Sign in" : "Sign up"}
+        </button>
+      </p>
+    `;
+
+    $("switchAuthBtn")?.addEventListener("click", () => {
+      openAuthForm(isSignup ? "signin" : "signup");
+    });
+
+    $("authForm")?.addEventListener("submit", async (event) => {
       event.preventDefault();
-      $("accountMessage").textContent =
-        "Online authentication has not been connected yet.";
+
+      const email = $("authEmail").value.trim();
+      const password = $("authPassword").value;
+      const username = isSignup
+        ? $("authUsername").value.trim()
+        : "";
+
+      const submitBtn = $("authSubmitBtn");
+      const message = $("authMessage");
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Please wait...";
+      message.textContent = "";
+
+      try {
+        if (isSignup) {
+          const { data, error } = await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+              data: {
+                username: username
+              },
+              emailRedirectTo: window.location.origin
+            }
+          });
+
+          if (error) throw error;
+
+          if (data.session) {
+            message.textContent = "Account created successfully!";
+            updateAccountUI(data.user);
+          } else {
+            message.textContent =
+              "Account created! Check your email to confirm your account.";
+          }
+
+        } else {
+          const { data, error } =
+            await supabase.auth.signInWithPassword({
+              email,
+              password
+            });
+
+          if (error) throw error;
+
+          message.textContent = "Signed in successfully!";
+          updateAccountUI(data.user);
+
+          setTimeout(() => {
+            closeModal();
+          }, 800);
+        }
+
+      } catch (error) {
+        message.textContent = error.message;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = isSignup
+          ? "Create Account"
+          : "Sign In";
+      }
     });
   }
 
-  $("accountBtn")?.addEventListener("click", () => openAuthForm("signin"));
+  async function openAccount() {
+    const { data, error } = await supabase.auth.getUser();
+
+    if (error || !data.user) {
+      openAuthForm("signin");
+      return;
+    }
+
+    const user = data.user;
+
+    show(authModal);
+    document.body.style.overflow = "hidden";
+
+    authContent.innerHTML = `
+      <h2>My Account</h2>
+      <p>Username: ${escapeHTML(user.user_metadata?.username || "User")}</p>
+      <p>Email: ${escapeHTML(user.email || "")}</p>
+
+      <button type="button" id="logoutBtn">
+        Log Out
+      </button>
+    `;
+
+    $("logoutBtn")?.addEventListener("click", async () => {
+      const { error } = await supabase.auth.signOut();
+
+      if (error) {
+        alert(error.message);
+        return;
+      }
+
+      updateAccountUI(null);
+      closeModal();
+    });
+  }
+
+  $("accountBtn")?.addEventListener("click", openAccount);
+
   $("signInBtn")?.addEventListener("click", () => {
     closeMenu();
     openAuthForm("signin");
@@ -446,6 +590,16 @@ const supabase = window.supabase.createClient(
   $("signUpBtn")?.addEventListener("click", () => {
     closeMenu();
     openAuthForm("signup");
+  });
+
+  // Restore saved login session
+  supabase.auth.getSession().then(({ data }) => {
+    updateAccountUI(data.session?.user || null);
+  });
+
+  // Listen for login/logout changes
+  supabase.auth.onAuthStateChange((_event, session) => {
+    updateAccountUI(session?.user || null);
   });
 
   // =========================
