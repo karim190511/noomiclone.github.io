@@ -129,6 +129,81 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // =========================
+  // MY SUBMISSIONS
+  // =========================
+
+  async function loadMySubmissions(userId) {
+    const container = $("mySubmissionsList");
+    if (!container) return;
+
+    container.innerHTML = "<p>Loading your submissions...</p>";
+
+    const { data, error } = await supabase
+      .from("noomi_submissions")
+      .select("id, element, tiktok, notes, status, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      container.innerHTML =
+        `<p>Could not load submissions: ${escapeHTML(error.message)}</p>`;
+      return;
+    }
+
+    if (!data?.length) {
+      container.innerHTML = "<p>You haven't submitted any records yet.</p>";
+      return;
+    }
+
+    container.innerHTML = data.map(item => {
+      const status = item.status || "pending";
+
+      const statusLabels = {
+        pending: "Pending",
+        accepted: "Accepted",
+        rejected: "Rejected"
+      };
+
+      const statusColors = {
+        pending: "#d69e00",
+        accepted: "#22a06b",
+        rejected: "#d64545"
+      };
+
+      const validTikTok =
+        /^https:\/\/([a-z0-9-]+\.)*tiktok\.com\//i.test(item.tiktok || "");
+
+      const date = item.created_at
+        ? new Date(item.created_at).toLocaleString()
+        : "Unknown";
+
+      return `
+        <div class="my-submission-entry"
+          style="border:1px solid #444; padding:14px; margin:12px 0; border-radius:10px;">
+
+          <h3>${escapeHTML(item.element)}</h3>
+
+          <p>
+            Status:
+            <strong style="color:${statusColors[status] || "#999"}">
+              ${escapeHTML(statusLabels[status] || status)}
+            </strong>
+          </p>
+
+          <p>
+            ${validTikTok
+              ? `<a href="${escapeHTML(item.tiktok)}" target="_blank" rel="noopener noreferrer">Open TikTok video</a>`
+              : "TikTok link unavailable"}
+          </p>
+
+          <p>Notes: ${escapeHTML(item.notes || "None")}</p>
+          <p>Date: ${escapeHTML(date)}</p>
+        </div>
+      `;
+    }).join("");
+  }
+
   async function openAccount() {
     const { data, error } = await supabase.auth.getUser();
 
@@ -144,12 +219,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
     $("authContent").innerHTML = `
       <h2>My Account</h2>
+
       <p>Username: ${escapeHTML(user.user_metadata?.username || "User")}</p>
       <p>Email: ${escapeHTML(user.email || "")}</p>
+
+      <hr>
+
+      <h2>My Submissions</h2>
+      <div id="mySubmissionsList">
+        Loading your submissions...
+      </div>
+
       <button type="button" id="logoutBtn">Log Out</button>
     `;
 
-    $("logoutBtn").addEventListener("click", async () => {
+    await loadMySubmissions(user.id);
+
+    $("logoutBtn")?.addEventListener("click", async () => {
       const { error } = await supabase.auth.signOut();
       if (error) return alert(error.message);
 
@@ -455,7 +541,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // =========================
-  // RECORD SUBMISSIONS
+  // RECORD SUBMISSIONS - ADMIN
   // =========================
 
   function ensureSubmissionsUI() {
@@ -525,7 +611,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     list.innerHTML = data.map(item => {
-      const validTikTok = /^https:\/\/([a-z0-9-]+\.)*tiktok\.com\//i.test(item.tiktok || "");
+      const validTikTok =
+        /^https:\/\/([a-z0-9-]+\.)*tiktok\.com\//i.test(item.tiktok || "");
+
       const date = item.created_at
         ? new Date(item.created_at).toLocaleString()
         : "Unknown";
