@@ -1,4 +1,11 @@
 document.addEventListener("DOMContentLoaded", () => {
+  const SUPABASE_URL = "https://tfrzhswlmtjsnyomqk.supabase.co";
+const SUPABASE_KEY = "ВСТАВЬ_СВОЙ_PUBLISHABLE_KEY";
+
+const supabase = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
   // =========================
   // PLAYER DATA
   // =========================
