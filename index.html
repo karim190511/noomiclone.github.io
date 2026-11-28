@@ -218,8 +218,13 @@
           <label for="adminPlayerPoints">Points</label>
           <input id="adminPlayerPoints" type="number" min="0" required>
 
-          <label for="adminPlayerHardest">Hardest</label>
-          <input id="adminPlayerHardest" type="text">
+          <input
+  id="adminPlayerHardest"
+  type="text"
+  inputmode="text"
+  autocomplete="off"
+  placeholder="Enter hardest"
+>
 
           <button type="submit">Add Player</button>
           <p id="adminPlayerMessage"></p>
