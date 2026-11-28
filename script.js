@@ -276,6 +276,46 @@ const supabase = window.supabase.createClient(
       return;
     }
 
+    const { data: { session }, error } =
+      await supabase.auth.getSession();
+
+    if (error) {
+      alert("Could not check your account. Please try again.");
+      return;
+    }
+
+    if (!session?.user) {
+      authContent.innerHTML = `
+        <h2>Sign in required</h2>
+        <p>You must sign in or create an account to submit a record.</p>
+
+        <button type="button" id="recordSignInBtn">
+          Sign In
+        </button>
+
+        <button type="button" id="recordSignUpBtn">
+          Create Account
+        </button>
+      `;
+
+      show(authModal);
+      document.body.style.overflow = "hidden";
+
+      $("recordSignInBtn")?.addEventListener("click", () => {
+        openAuthForm("signin");
+      });
+
+      $("recordSignUpBtn")?.addEventListener("click", () => {
+        openAuthForm("signup");
+      });
+
+      return;
+    }
+    if (!authModal || !authContent) {
+      alert("The form container was not found in index.html.");
+      return;
+    }
+
     authContent.innerHTML = `
       <div class="record-form">
         <h2>Submit a record</h2>
