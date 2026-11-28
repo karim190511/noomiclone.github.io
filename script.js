@@ -1,5 +1,5 @@
 document.addEventListener("DOMContentLoaded", () => {
-  const SUPABASE_URL = "https://tfrzzhswlnmtjsnyomqk.supabase.co/rest/v1/";
+  const SUPABASE_URL = "https://tfrzzhswlnmtjsnyomqk.supabase.co";
 const SUPABASE_KEY = "sb_publishable_Xlbgc2KzoELblAov_BOkCA_wacCGPZz";
 
 const supabase = window.supabase.createClient(
