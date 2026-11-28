@@ -269,8 +269,8 @@ const supabase = window.supabase.createClient(
   const authModal = $("authModal");
   const authContent = $("authContent");
   const closeAuthBtn = $("closeAuthBtn");
-
-  function openRecordForm() {
+  
+  async function openRecordForm() {
     if (!authModal || !authContent) {
       alert("The form container was not found in index.html.");
       return;
