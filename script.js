@@ -1,11 +1,12 @@
 document.addEventListener("DOMContentLoaded", () => {
   const SUPABASE_URL = "https://tfrzzhswlnmtjsnyomqk.supabase.co";
-const SUPABASE_KEY = "sb_publishable_Xlbgc2KzoELblAov_BOkCA_wacCGPZz";
+  const SUPABASE_KEY = "sb_publishable_Xlbgc2KzoELblAov_BOkCA_wacCGPZz";
 
-const supabase = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
+  const supabase = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+  );
+
   // =========================
   // PLAYER DATA
   // =========================
@@ -51,7 +52,7 @@ const supabase = window.supabase.createClient(
     if (!table) return;
 
     const search = ($("search")?.value || "").toLowerCase();
-    const sort = $("sort")?.value || "rating";
+    const sort = $("sort")?.value || "points";
 
     let list = players.filter(player =>
       player.name.toLowerCase().includes(search)
@@ -78,18 +79,7 @@ const supabase = window.supabase.createClient(
       </tr>
     `;
 
-    if (table.tagName === "TABLE") {
-      let tbody = table.querySelector("tbody");
-
-      if (!tbody) {
-        tbody = document.createElement("tbody");
-        table.appendChild(tbody);
-      }
-
-      tbody.innerHTML = rows || emptyRow;
-    } else {
-      table.innerHTML = rows || emptyRow;
-    }
+    table.innerHTML = rows || emptyRow;
 
     if ($("playerTotal")) {
       $("playerTotal").textContent = players.length;
@@ -120,18 +110,25 @@ const supabase = window.supabase.createClient(
   $("sort")?.addEventListener("change", renderPlayers);
 
   // =========================
-  // ELEMENTS RANKING
+  // ELEMENT LISTS
   // =========================
+
+  let currentElementList = "Elements Ranking";
 
   function renderElements() {
     const table = $("elementTable");
     if (!table) return;
 
     const search = ($("elementSearch")?.value || "").toLowerCase();
+    const sort = $("elementSort")?.value || "rank";
 
-    const filtered = elements.filter(element =>
+    let filtered = elements.filter(element =>
       element.name.toLowerCase().includes(search)
     );
+
+    if (sort === "name") {
+      filtered.sort((a, b) => a.name.localeCompare(b.name));
+    }
 
     const rows = filtered.map((element, index) => `
       <tr>
@@ -142,26 +139,100 @@ const supabase = window.supabase.createClient(
 
     const emptyRow = `
       <tr>
-        <td colspan="2">No elements added yet</td>
+        <td colspan="5">No elements added yet</td>
       </tr>
     `;
 
-    if (table.tagName === "TABLE") {
-      let tbody = table.querySelector("tbody");
-
-      if (!tbody) {
-        tbody = document.createElement("tbody");
-        table.appendChild(tbody);
-      }
-
-      tbody.innerHTML = rows || emptyRow;
-    } else {
-      table.innerHTML = rows || emptyRow;
-    }
+    table.innerHTML = rows || emptyRow;
   }
 
   $("elementSearch")?.addEventListener("input", renderElements);
   $("elementSort")?.addEventListener("change", renderElements);
+
+  // =========================
+  // ELEMENTS DROPDOWN
+  // =========================
+
+  const elementsSubmenu = $("elementsSubmenu");
+  const elementsArrow = $("elementsArrow");
+
+  function toggleElementsDropdown() {
+    if (!elementsSubmenu) return;
+
+    elementsSubmenu.classList.toggle("hidden");
+
+    if (elementsArrow) {
+      elementsArrow.textContent =
+        elementsSubmenu.classList.contains("hidden") ? "⌄" : "⌃";
+    }
+  }
+
+  function closeElementsDropdown() {
+    hide(elementsSubmenu);
+
+    if (elementsArrow) {
+      elementsArrow.textContent = "⌄";
+    }
+  }
+
+  // Arrow click without interfering with the Elements tab
+  elementsArrow?.addEventListener("click", event => {
+    event.stopPropagation();
+    toggleElementsDropdown();
+  });
+
+  // The whole Elements button still opens the ranking
+  $("elementsTab")?.addEventListener("click", () => {
+    hide($("playersSection"));
+    show($("elementsSection"));
+
+    $("elementsTab")?.classList.add("active");
+    $("playerTab")?.classList.remove("active");
+
+    if ($("listPageTitle")) {
+      $("listPageTitle").textContent = currentElementList;
+    }
+
+    renderElements();
+  });
+
+  // Selecting a list from the dropdown
+  function selectElementList(listName) {
+    currentElementList = listName;
+
+    hide($("playersSection"));
+    show($("elementsSection"));
+
+    $("elementsTab")?.classList.add("active");
+    $("playerTab")?.classList.remove("active");
+
+    if ($("listPageTitle")) {
+      $("listPageTitle").textContent = listName;
+    }
+
+    const heading = $("elementsSection")?.querySelector(".section-heading h2");
+
+    if (heading) {
+      heading.textContent = listName;
+    }
+
+    closeElementsDropdown();
+    renderElements();
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  $("backToBackBtn")?.addEventListener("click", () => {
+    selectElementList("Back to Back List");
+  });
+
+  $("frontToFrontBtn")?.addEventListener("click", () => {
+    selectElementList("Front to Front List");
+  });
+
+  $("gradusyBtn")?.addEventListener("click", () => {
+    selectElementList("Градусы List");
+  });
 
   // =========================
   // PAGE NAVIGATION
@@ -183,6 +254,8 @@ const supabase = window.supabase.createClient(
   function goHome() {
     hide($("listPage"));
     show($("homePage"));
+    closeElementsDropdown();
+
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -193,7 +266,7 @@ const supabase = window.supabase.createClient(
   $("backHomeBtn")?.addEventListener("click", goHome);
 
   // =========================
-  // RANKING TABS
+  // PLAYER TAB
   // =========================
 
   $("playerTab")?.addEventListener("click", () => {
@@ -203,25 +276,13 @@ const supabase = window.supabase.createClient(
     $("playerTab")?.classList.add("active");
     $("elementsTab")?.classList.remove("active");
 
+    closeElementsDropdown();
+
     if ($("listPageTitle")) {
       $("listPageTitle").textContent = "Player Ranking";
     }
 
     renderPlayers();
-  });
-
-  $("elementsTab")?.addEventListener("click", () => {
-    hide($("playersSection"));
-    show($("elementsSection"));
-
-    $("elementsTab")?.classList.add("active");
-    $("playerTab")?.classList.remove("active");
-
-    if ($("listPageTitle")) {
-      $("listPageTitle").textContent = "Elements Ranking";
-    }
-
-    renderElements();
   });
 
   // =========================
@@ -242,6 +303,7 @@ const supabase = window.supabase.createClient(
   }
 
   $("menuBtn")?.addEventListener("click", openMenu);
+  $("closeMenuBtn")?.addEventListener("click", closeMenu);
   overlay?.addEventListener("click", closeMenu);
 
   $("listsToggle")?.addEventListener("click", () => {
@@ -269,7 +331,7 @@ const supabase = window.supabase.createClient(
   const authModal = $("authModal");
   const authContent = $("authContent");
   const closeAuthBtn = $("closeAuthBtn");
-  
+
   async function openRecordForm() {
     if (!authModal || !authContent) {
       alert("The form container was not found in index.html.");
@@ -309,10 +371,6 @@ const supabase = window.supabase.createClient(
         openAuthForm("signup");
       });
 
-      return;
-    }
-    if (!authModal || !authContent) {
-      alert("The form container was not found in index.html.");
       return;
     }
 
@@ -436,9 +494,8 @@ const supabase = window.supabase.createClient(
 
   $("submitRecordBtn")?.addEventListener("click", openRecordForm);
 
-// =========================
+  // =========================
   // SIGN IN / SIGN UP
-  // SUPABASE AUTHENTICATION
   // =========================
 
   function updateAccountUI(user) {
@@ -517,7 +574,7 @@ const supabase = window.supabase.createClient(
       openAuthForm(isSignup ? "signin" : "signup");
     });
 
-    $("authForm")?.addEventListener("submit", async (event) => {
+    $("authForm")?.addEventListener("submit", async event => {
       event.preventDefault();
 
       const email = $("authEmail").value.trim();
@@ -553,7 +610,7 @@ const supabase = window.supabase.createClient(
             updateAccountUI(data.user);
           } else {
             message.textContent =
-              "Account created! Check your email to confirm your account.";
+              "Account created successfully!";
           }
 
         } else {
