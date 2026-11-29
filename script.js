@@ -10,7 +10,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const MAX_SKIN_SIZE = 5 * 1024 * 1024;
 
   const ADMIN_UIDS = [
-    "b3a0e864-7910-4d92-825f-f1432d8a05da",
+    "b3a0e864-75bb-46c3-bc1b-e2f289be977c",
     "dfef1a97-7910-4d92-825f-f1432d8a05da"
   ];
 
