@@ -65,13 +65,34 @@ document.addEventListener("DOMContentLoaded", () => {
   // GLOBAL PLAYER RANKING
 
   function sortedPlayers() {
-    return [...players].sort((a, b) =>
-      Number(b.points || 0) - Number(a.points || 0)
-    );
+    return [...players].sort((a, b) => {
+      const pointsA = Number(a.points || 0);
+      const pointsB = Number(b.points || 0);
+
+      const firstA = Number(a.first || 0);
+      const firstB = Number(b.first || 0);
+
+      // 1. Points: higher is better
+      if (pointsA !== pointsB) {
+        return pointsB - pointsA;
+      }
+
+      // 2. First: higher is better when Points are equal
+      if (firstA !== firstB) {
+        return firstB - firstA;
+      }
+
+      // 3. Alphabetical order when both values are equal
+      return String(a.name || "").localeCompare(
+        String(b.name || "")
+      );
+    });
   }
 
   function playerRank(player) {
-    return sortedPlayers().findIndex(p => p.id === player.id) + 1;
+    return sortedPlayers().findIndex(
+      p => String(p.id) === String(player.id)
+    ) + 1;
   }
 
   function rankClass(rank) {
@@ -423,10 +444,6 @@ document.addEventListener("DOMContentLoaded", () => {
       );
     }
 
-    // Global rank is calculated independently of search and sorting.
-    // Cards are only for global ranks 1-10.
-    // Table is only for global ranks 11+.
-
     const top10 = data.filter(player => playerRank(player) <= 10);
     const remaining = data.filter(player => playerRank(player) > 10);
 
@@ -762,8 +779,6 @@ document.addEventListener("DOMContentLoaded", () => {
       ` : ""}
     `;
 
-    // ADD COMPLETION
-
     if (isAdmin()) {
       $("profileAddCompletionBtn").addEventListener("click", () => {
         $("profileAddCompletionArea").classList.toggle("hidden");
@@ -824,8 +839,6 @@ document.addEventListener("DOMContentLoaded", () => {
           await openPlayerProfile(player);
         }
       );
-
-      // DELETE COMPLETIONS
 
       document.querySelectorAll(".profile-delete-completion")
         .forEach(button => {
