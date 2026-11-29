@@ -202,11 +202,36 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ==========================================
   // PLAYER RANKING
-  // MANUAL RANK_POSITION
+  // POINTS FIRST, ZERO POINTS LAST
   // ==========================================
 
   function sortedPlayers() {
     return [...players].sort((a, b) => {
+      const pointsA = Number(a.points || 0);
+      const pointsB = Number(b.points || 0);
+
+      // Players with 0 or fewer points go below
+      // all players who have positive points.
+      const hasPointsA = pointsA > 0;
+      const hasPointsB = pointsB > 0;
+
+      if (hasPointsA && !hasPointsB) return -1;
+      if (!hasPointsA && hasPointsB) return 1;
+
+      // Sort players with positive points by points.
+      if (pointsA !== pointsB) {
+        return pointsB - pointsA;
+      }
+
+      // Tie-breaker: number of firsts.
+      const firstA = Number(a.first || 0);
+      const firstB = Number(b.first || 0);
+
+      if (firstA !== firstB) {
+        return firstB - firstA;
+      }
+
+      // Tie-breaker: manual rank position.
       const rankA = Number(a.rank_position);
       const rankB = Number(b.rank_position);
 
@@ -220,20 +245,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (validA && !validB) return -1;
       if (!validA && validB) return 1;
 
-      const pointsA = Number(a.points || 0);
-      const pointsB = Number(b.points || 0);
-
-      if (pointsA !== pointsB) {
-        return pointsB - pointsA;
-      }
-
-      const firstA = Number(a.first || 0);
-      const firstB = Number(b.first || 0);
-
-      if (firstA !== firstB) {
-        return firstB - firstA;
-      }
-
+      // Final tie-breaker: alphabetical order.
       return String(a.name || "").localeCompare(
         String(b.name || "")
       );
