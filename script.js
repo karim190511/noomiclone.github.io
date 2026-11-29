@@ -33,7 +33,6 @@ document.addEventListener("DOMContentLoaded", () => {
     gradusy: "GRADUSY",
     back_to_back: "BACK TO BACK",
     front_to_front: "FRONT TO FRONT"
-    future: "FUTURE"
   };
 
   // ==========================================
