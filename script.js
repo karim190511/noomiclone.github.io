@@ -1731,7 +1731,6 @@ document.addEventListener("DOMContentLoaded", () => {
       creator: $("adminElementCreator").value.trim(),
       points: Number($("adminElementPoints").value),
       tier: $("adminElementTier").value.trim(),
-      video_url: $("adminElementVideo").value.trim(),
       rank_position: nextRank
     };
 
@@ -1758,7 +1757,6 @@ document.addEventListener("DOMContentLoaded", () => {
     $("elementsTab").click();
     selectElementList(selectedType);
   });
-
   // ==========================================
   // SUBMISSIONS MODERATION
   // ==========================================
