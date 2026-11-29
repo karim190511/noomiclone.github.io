@@ -202,11 +202,25 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ==========================================
   // PLAYER RANKING
-  // POINTS: HIGHEST FIRST
+  // MANUAL RANK_POSITION
   // ==========================================
 
   function sortedPlayers() {
     return [...players].sort((a, b) => {
+      const rankA = Number(a.rank_position);
+      const rankB = Number(b.rank_position);
+
+      const validA = Number.isFinite(rankA) && rankA > 0;
+      const validB = Number.isFinite(rankB) && rankB > 0;
+
+      if (validA && validB && rankA !== rankB) {
+        return rankA - rankB;
+      }
+
+      if (validA && !validB) return -1;
+      if (!validA && validB) return 1;
+
+      // Fallback for players without a saved position
       const pointsA = Number(a.points || 0);
       const pointsB = Number(b.points || 0);
 
@@ -325,7 +339,7 @@ document.addEventListener("DOMContentLoaded", () => {
         );
 
       } catch (error) {
-        message("swapRanksMessage", error.message);
+        message("swapRanksMessage", "Error: " + error.message);
       } finally {
         button.disabled = false;
       }
@@ -367,7 +381,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!selectA || !selectB || !listSelect) return;
 
     const type = listSelect.value;
-
     const ordered = getListElements(type);
 
     const previousA = selectA.value;
@@ -447,13 +460,9 @@ document.addEventListener("DOMContentLoaded", () => {
       );
 
       button.disabled = true;
-
       message("swapElementsMessage", "Swapping positions...");
 
       try {
-        // Normalize existing positions first.
-        // This also protects elements whose rank was previously null.
-
         const normalized = ordered.map((element, index) => ({
           id: element.id,
           rank_position: index + 1
@@ -485,9 +494,6 @@ document.addEventListener("DOMContentLoaded", () => {
           return item;
         });
 
-        // First place the swapped records at temporary positions.
-        // This avoids a unique-position conflict if one exists.
-
         const temporaryA = -1;
         const temporaryB = -2;
 
@@ -505,9 +511,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (tempErrorB) throw tempErrorB;
 
-        // Normalize the rest of the elements.
-        // Selected records are skipped.
-
         for (const item of updates) {
           if (
             String(item.id) === String(elementAId) ||
@@ -524,8 +527,6 @@ document.addEventListener("DOMContentLoaded", () => {
           if (error) throw error;
         }
 
-        // Save swapped positions.
-
         const { error: finalErrorA } = await supabase
           .from("noomi_elements")
           .update({ rank_position: originalPositionB })
@@ -541,7 +542,6 @@ document.addEventListener("DOMContentLoaded", () => {
         if (finalErrorB) throw finalErrorB;
 
         await loadData();
-
         renderSwapElementOptions();
 
         message(
@@ -945,6 +945,9 @@ document.addEventListener("DOMContentLoaded", () => {
     let data = sortedPlayers().filter(player =>
       String(player.name || "").toLowerCase().includes(query)
     );
+
+    // These options only affect filtered display order.
+    // The actual global rank is always rank_position.
 
     if (sort === "pointsLow") {
       data.sort((a, b) =>
@@ -1623,6 +1626,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ==========================================
   // ADD PLAYER
+  // NEW PLAYERS GO TO THE END
   // ==========================================
 
   $("addPlayerForm").addEventListener("submit", async event => {
@@ -1641,11 +1645,23 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
+    // Calculate the last saved rank position.
+    const orderedPlayers = sortedPlayers();
+
+    const nextRankPosition = orderedPlayers.length
+      ? Math.max(
+          ...orderedPlayers.map(p =>
+            Number(p.rank_position || 0)
+          )
+        ) + 1
+      : 1;
+
     const player = {
       name: $("adminPlayerName").value.trim(),
       points: Number($("adminPlayerPoints").value),
       first: Number($("adminPlayerFirst").value || 0),
-      hardest: $("adminPlayerHardest").value.trim()
+      hardest: $("adminPlayerHardest").value.trim(),
+      rank_position: nextRankPosition
     };
 
     message("adminPlayerMessage", "Adding player...");
@@ -1690,7 +1706,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       message(
         "adminPlayerMessage",
-        "Player added successfully!"
+        "Player added successfully! Added to the end of the ranking."
       );
 
       await loadData();
@@ -1703,6 +1719,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ==========================================
   // ADD ELEMENT
+  // VIDEO URL REMOVED FROM ADD ELEMENT
   // ==========================================
 
   $("addElementForm").addEventListener("submit", async event => {
@@ -1757,7 +1774,7 @@ document.addEventListener("DOMContentLoaded", () => {
     $("elementsTab").click();
     selectElementList(selectedType);
   });
-  
+
   // ==========================================
   // SUBMISSIONS MODERATION
   // ==========================================
