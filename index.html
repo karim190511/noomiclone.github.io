@@ -44,10 +44,15 @@
       width: 100%;
       height: 100%;
     }
+
+    .swap-ranks-form select {
+      width: 100%;
+      margin-bottom: 12px;
+    }
   </style>
 </head>
-<body>
 
+<body>
   <header class="topbar">
     <button id="menuBtn" class="menu-btn" aria-label="Menu">☰</button>
     <div class="logo" id="logo">NOOMI<span>LIST</span></div>
@@ -86,7 +91,6 @@
   </aside>
 
   <main>
-
     <section id="homePage" class="home-page">
       <section class="home-hero">
         <div class="hero-tag">GLOBAL RANKING</div>
@@ -121,7 +125,6 @@
     </section>
 
     <section id="listPage" class="list-page hidden">
-
       <button id="backHomeBtn" class="back-btn">← HOME</button>
 
       <div class="list-heading">
@@ -137,7 +140,6 @@
       </div>
 
       <section id="playersSection">
-
         <div class="toolbar">
           <input id="search" type="search" placeholder="Search player...">
           <select id="sort">
@@ -177,11 +179,9 @@
             <p class="empty-state">No records available.</p>
           </div>
         </section>
-
       </section>
 
       <section id="elementsSection" class="hidden">
-
         <div class="element-list-selector">
           <button id="backToBackBtn" class="element-list-btn active">BACK TO BACK</button>
           <button id="frontToFrontBtn" class="element-list-btn">FRONT TO FRONT</button>
@@ -217,7 +217,6 @@
             <tbody id="elementTable"></tbody>
           </table>
         </div>
-
       </section>
     </section>
   </main>
@@ -266,16 +265,8 @@
         <input id="editPlayerHardest" type="text" placeholder="Hardest">
 
         <label class="skin-upload-label" for="editPlayerSkin">PLAYER SKIN</label>
-        <input
-          id="editPlayerSkin"
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-        >
-        <img
-          id="editPlayerSkinPreview"
-          class="skin-upload-preview hidden"
-          alt="Player skin preview"
-        >
+        <input id="editPlayerSkin" type="file" accept="image/png,image/jpeg,image/webp">
+        <img id="editPlayerSkinPreview" class="skin-upload-preview hidden" alt="Player skin preview">
         <p class="skin-upload-note">Choose a new image to replace the current skin. Maximum 5 MB.</p>
 
         <button class="primary-btn" type="submit">SAVE CHANGES</button>
@@ -321,22 +312,37 @@
           <input id="adminPlayerHardest" type="text" placeholder="Hardest">
 
           <label class="skin-upload-label" for="adminPlayerSkin">PLAYER SKIN</label>
-          <input
-            id="adminPlayerSkin"
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-          >
-          <img
-            id="adminPlayerSkinPreview"
-            class="skin-upload-preview hidden"
-            alt="New player skin preview"
-          >
+          <input id="adminPlayerSkin" type="file" accept="image/png,image/jpeg,image/webp">
+          <img id="adminPlayerSkinPreview" class="skin-upload-preview hidden" alt="New player skin preview">
           <p class="skin-upload-note">PNG, JPG or WEBP. Maximum 5 MB.</p>
 
           <button class="primary-btn" type="submit">ADD PLAYER</button>
         </form>
 
         <p id="adminPlayerMessage" class="form-message"></p>
+      </section>
+
+      <!-- SWAP RANKS -->
+      <section class="admin-section">
+        <h3>SWAP PLAYER RANKS</h3>
+
+        <form id="swapRanksForm" class="swap-ranks-form">
+          <label for="swapPlayerA">FIRST PLAYER</label>
+          <select id="swapPlayerA" required>
+            <option value="">Select first player</option>
+          </select>
+
+          <label for="swapPlayerB">SECOND PLAYER</label>
+          <select id="swapPlayerB" required>
+            <option value="">Select second player</option>
+          </select>
+
+          <button id="swapRanksBtn" class="primary-btn" type="submit">
+            SWAP RANKS
+          </button>
+        </form>
+
+        <p id="swapRanksMessage" class="form-message"></p>
       </section>
 
       <section class="admin-section">
@@ -388,6 +394,6 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./script.js?v=10"></script>
+  <script src="./script.js?v=11"></script>
 </body>
 </html>
