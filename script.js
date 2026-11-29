@@ -2,23 +2,29 @@ document.addEventListener("DOMContentLoaded", () => {
   const SUPABASE_URL = "https://tfrzzhswlnmtjsnyomqk.supabase.co";
   const SUPABASE_KEY = "sb_publishable_Xlbgc2KzoELblAov_BOkCA_wacCGPZz";
 
-  // ADMINS
   const ADMIN_UIDS = [
     "b3a0e864-75bb-46c3-bc1b-e2f289be977c",
     "dfef1a97-7910-4d92-825f-f1432d8a05da"
   ];
 
-  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const supabase = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+  );
+
   const $ = id => document.getElementById(id);
 
   let players = [];
   let elements = [];
+  let submissions = [];
+  let currentUser = null;
   let selectedList = "gradusy";
+  let authMode = "signin";
 
   const listNames = {
-    gradusy: "Градусы List",
-    back_to_back: "Back to Back List",
-    front_to_front: "Front to Front List"
+    gradusy: "GRADUSY",
+    back_to_back: "BACK TO BACK",
+    front_to_front: "FRONT TO FRONT"
   };
 
   function escapeHTML(value) {
@@ -27,258 +33,313 @@ document.addEventListener("DOMContentLoaded", () => {
       "<": "&lt;",
       ">": "&gt;",
       '"': "&quot;",
-      "'": "&#039;"
-    })[char]);
+      "'": "&#39;"
+    }[char]));
   }
 
-  function show(el) {
-    if (el) el.classList.remove("hidden");
+  function show(id) {
+    $(id)?.classList.remove("hidden");
   }
 
-  function hide(el) {
-    if (el) el.classList.add("hidden");
+  function hide(id) {
+    $(id)?.classList.add("hidden");
   }
 
-  function closeModal() {
-    hide($("authModal"));
-    document.body.style.overflow = "";
+  function openModal(id) {
+    show(id);
   }
 
-  function closeMenu() {
-    $("sideMenu")?.classList.remove("open");
-    hide($("menuOverlay"));
+  function closeModal(id) {
+    hide(id);
   }
 
-  // =========================
-  // AUTHENTICATION
-  // =========================
+  function message(id, text) {
+    if ($(id)) $(id).textContent = text;
+  }
 
-  function updateAccountUI(user) {
-    if ($("accountBtn")) {
-      $("accountBtn").textContent =
-        user?.user_metadata?.username || (user ? "Account" : "Sign in");
-    }
+  function isAdmin() {
+    return !!currentUser && ADMIN_UIDS.includes(currentUser.id);
+  }
 
-    if ($("signInBtn")) $("signInBtn").style.display = user ? "none" : "";
-    if ($("signUpBtn")) $("signUpBtn").style.display = user ? "none" : "";
-
-    $("adminPanelBtn")?.classList.toggle(
-      "hidden",
-      !ADMIN_UIDS.includes(user?.id)
+  function sortedPlayers() {
+    return [...players].sort((a, b) =>
+      Number(b.points || 0) - Number(a.points || 0)
     );
   }
 
-  function openAuthForm(type = "signin") {
-    closeMenu();
-
-    const signup = type === "signup";
-
-    show($("authModal"));
-    document.body.style.overflow = "hidden";
-
-    $("authContent").innerHTML = `
-      <h2>${signup ? "Create account" : "Sign in"}</h2>
-
-      <form id="authForm">
-        <input id="authEmail" type="email" placeholder="Email" required>
-
-        ${signup
-          ? `<input id="authUsername" type="text" placeholder="Username" minlength="3" maxlength="20" required>`
-          : ""}
-
-        <input id="authPassword" type="password" placeholder="Password" minlength="6" required>
-
-        <button type="submit" id="authSubmitBtn">
-          ${signup ? "Create Account" : "Sign In"}
-        </button>
-      </form>
-
-      <p id="authMessage"></p>
-
-      <p>
-        ${signup ? "Already have an account?" : "Don't have an account?"}
-        <button type="button" id="switchAuthBtn">
-          ${signup ? "Sign in" : "Sign up"}
-        </button>
-      </p>
-    `;
-
-    $("switchAuthBtn").addEventListener("click", () => {
-      openAuthForm(signup ? "signin" : "signup");
-    });
-
-    $("authForm").addEventListener("submit", async event => {
-      event.preventDefault();
-
-      const email = $("authEmail").value.trim();
-      const password = $("authPassword").value;
-      const username = signup ? $("authUsername").value.trim() : "";
-      const button = $("authSubmitBtn");
-      const message = $("authMessage");
-
-      button.disabled = true;
-      button.textContent = "Please wait...";
-
-      try {
-        if (signup) {
-          const { error } = await supabase.auth.signUp({
-            email,
-            password,
-            options: { data: { username } }
-          });
-
-          if (error) throw error;
-
-          message.textContent = "Account created successfully!";
-        } else {
-          const { data, error } = await supabase.auth.signInWithPassword({
-            email,
-            password
-          });
-
-          if (error) throw error;
-
-          updateAccountUI(data.user);
-          message.textContent = "Signed in successfully!";
-          await loadData();
-          setTimeout(closeModal, 700);
-        }
-      } catch (error) {
-        message.textContent = error.message;
-      } finally {
-        button.disabled = false;
-        button.textContent = signup ? "Create Account" : "Sign In";
-      }
-    });
+  function playerRank(player) {
+    return sortedPlayers().findIndex(p => p.id === player.id) + 1;
   }
 
-  // =========================
-  // MY SUBMISSIONS
-  // =========================
+  function rankClass(rank) {
+    if (rank === 1) return "rank-1";
+    if (rank === 2) return "rank-2";
+    if (rank === 3) return "rank-3";
+    return "rank-4plus";
+  }
 
-  async function loadMySubmissions(userId) {
+  function rankLabel(rank) {
+    return `#${rank}`;
+  }
+
+  // NAVIGATION
+
+  function openHome() {
+    show("homePage");
+    hide("listPage");
+    closeMenu();
+  }
+
+  function openLists() {
+    hide("homePage");
+    show("listPage");
+    show("playersSection");
+    hide("elementsSection");
+    closeMenu();
+    renderPlayers();
+  }
+
+  function openPlayers() {
+    openLists();
+    $("playerTab").click();
+  }
+
+  function openElements() {
+    openLists();
+    $("elementsTab").click();
+  }
+
+  function closeMenu() {
+    $("sideMenu").classList.remove("open");
+    $("overlay").classList.remove("open");
+  }
+
+  function toggleMenu() {
+    $("sideMenu").classList.toggle("open");
+    $("overlay").classList.toggle("open");
+  }
+
+  $("menuBtn").addEventListener("click", toggleMenu);
+  $("closeMenuBtn").addEventListener("click", closeMenu);
+  $("overlay").addEventListener("click", closeMenu);
+  $("logo").addEventListener("click", openHome);
+  $("homeMenuBtn").addEventListener("click", openHome);
+  $("backHomeBtn").addEventListener("click", openHome);
+  $("exploreBtn").addEventListener("click", openPlayers);
+  $("playersMenuBtn").addEventListener("click", openPlayers);
+  $("elementsMenuBtn").addEventListener("click", openElements);
+
+  $("listsMenuBtn").addEventListener("click", () => {
+    $("listsSubmenu").classList.toggle("hidden");
+  });
+
+  $("languageMenuBtn").addEventListener("click", () => {
+    $("languageSubmenu").classList.toggle("hidden");
+  });
+
+  document.querySelectorAll("[data-lang]").forEach(button => {
+    button.addEventListener("click", () => {
+      message("authMessage", "Language selection is not available yet.");
+      $("languageSubmenu").classList.add("hidden");
+    });
+  });
+
+  // TABS
+
+  $("playerTab").addEventListener("click", () => {
+    $("playerTab").classList.add("active");
+    $("elementsTab").classList.remove("active");
+    show("playersSection");
+    hide("elementsSection");
+    $("listTitle").textContent = "PLAYER RANKING";
+    renderPlayers();
+  });
+
+  $("elementsTab").addEventListener("click", () => {
+    $("elementsTab").classList.add("active");
+    $("playerTab").classList.remove("active");
+    hide("playersSection");
+    show("elementsSection");
+    $("listTitle").textContent = "ELEMENTS";
+    renderElements();
+  });
+
+  $("backToBackBtn").addEventListener("click", () => selectElementList("back_to_back"));
+  $("frontToFrontBtn").addEventListener("click", () => selectElementList("front_to_front"));
+  $("gradusyBtn").addEventListener("click", () => selectElementList("gradusy"));
+
+  function selectElementList(type) {
+    selectedList = type;
+
+    document.querySelectorAll(".element-list-btn").forEach(btn => {
+      btn.classList.remove("active");
+    });
+
+    const map = {
+      back_to_back: "backToBackBtn",
+      front_to_front: "frontToFrontBtn",
+      gradusy: "gradusyBtn"
+    };
+
+    $(map[type]).classList.add("active");
+    $("elementListTitle").textContent = listNames[type];
+    renderElements();
+  }
+
+  // AUTH
+
+  function updateAccountUI() {
+    $("adminPanelBtn").classList.toggle("hidden", !isAdmin());
+
+    if (currentUser) {
+      $("accountBtn").textContent = "ACCOUNT";
+      $("signInMenuBtn").textContent = "MY SUBMISSIONS";
+      $("signUpMenuBtn").textContent = "LOG OUT";
+    } else {
+      $("accountBtn").textContent = "ACCOUNT";
+      $("signInMenuBtn").textContent = "SIGN IN";
+      $("signUpMenuBtn").textContent = "SIGN UP";
+    }
+  }
+
+  function openAuthForm(type) {
+    authMode = type;
+    $("authTitle").textContent = type === "signup" ? "CREATE ACCOUNT" : "SIGN IN";
+    $("authSubmitBtn").textContent = type === "signup" ? "CREATE ACCOUNT" : "SIGN IN";
+    $("authPassword").autocomplete = type === "signup" ? "new-password" : "current-password";
+
+    $("authUsername").classList.toggle("hidden", type !== "signup");
+    $("authUsername").required = type === "signup";
+
+    $("authSwitchText").textContent =
+      type === "signup" ? "Already have an account?" : "Don't have an account?";
+
+    $("authSwitchBtn").textContent =
+      type === "signup" ? "SIGN IN" : "CREATE ACCOUNT";
+
+    message("authMessage", "");
+    openModal("authModal");
+  }
+
+  $("authSwitchBtn").addEventListener("click", () => {
+    openAuthForm(authMode === "signup" ? "signin" : "signup");
+  });
+
+  $("accountBtn").addEventListener("click", async () => {
+    if (!currentUser) {
+      openAuthForm("signin");
+    } else {
+      await openAccount();
+    }
+  });
+
+  $("signInMenuBtn").addEventListener("click", async () => {
+    closeMenu();
+    if (currentUser) {
+      await openAccount();
+    } else {
+      openAuthForm("signin");
+    }
+  });
+
+  $("signUpMenuBtn").addEventListener("click", async () => {
+    closeMenu();
+    if (currentUser) {
+      await logout();
+    } else {
+      openAuthForm("signup");
+    }
+  });
+
+  $("authForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const email = $("authEmail").value.trim();
+    const password = $("authPassword").value;
+    const username = $("authUsername").value.trim();
+
+    message("authMessage", "Processing...");
+
+    try {
+      if (authMode === "signup") {
+        const { error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { username }
+          }
+        });
+
+        if (error) throw error;
+
+        message("authMessage", "Account created. Check your email if verification is required.");
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password
+        });
+
+        if (error) throw error;
+
+        closeModal("authModal");
+      }
+    } catch (error) {
+      message("authMessage", error.message);
+    }
+  });
+
+  async function logout() {
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      alert(error.message);
+      return;
+    }
+
+    closeModal("mySubmissionsModal");
+    closeModal("adminModal");
+  }
+
+  $("logoutBtn").addEventListener("click", logout);
+
+  async function openAccount() {
+    if (!currentUser) return;
+
+    openModal("mySubmissionsModal");
+    await loadMySubmissions();
+  }
+
+  async function loadMySubmissions() {
     const container = $("mySubmissionsList");
-    if (!container) return;
-
-    container.innerHTML = "<p>Loading your submissions...</p>";
+    container.innerHTML = "<p class='empty-state'>Loading...</p>";
 
     const { data, error } = await supabase
       .from("noomi_submissions")
-      .select("id, element, tiktok, notes, status, created_at")
-      .eq("user_id", userId)
+      .select("*")
+      .eq("user_id", currentUser.id)
       .order("created_at", { ascending: false });
 
     if (error) {
-      container.innerHTML =
-        `<p>Could not load submissions: ${escapeHTML(error.message)}</p>`;
+      container.innerHTML = `<p class="empty-state">${escapeHTML(error.message)}</p>`;
       return;
     }
 
     if (!data?.length) {
-      container.innerHTML = "<p>You haven't submitted any records yet.</p>";
+      container.innerHTML = "<p class='empty-state'>You have no submissions.</p>";
       return;
     }
 
-    container.innerHTML = data.map(item => {
-      const status = item.status || "pending";
-
-      const statusLabels = {
-        pending: "Pending",
-        accepted: "Accepted",
-        rejected: "Rejected"
-      };
-
-      const statusColors = {
-        pending: "#d69e00",
-        accepted: "#22a06b",
-        rejected: "#d64545"
-      };
-
-      const validTikTok =
-        /^https:\/\/([a-z0-9-]+\.)*tiktok\.com\//i.test(item.tiktok || "");
-
-      const date = item.created_at
-        ? new Date(item.created_at).toLocaleString()
-        : "Unknown";
-
-      return `
-        <div class="my-submission-entry"
-          style="border:1px solid #444; padding:14px; margin:12px 0; border-radius:10px;">
-
-          <h3>${escapeHTML(item.element)}</h3>
-
-          <p>
-            Status:
-            <strong style="color:${statusColors[status] || "#999"}">
-              ${escapeHTML(statusLabels[status] || status)}
-            </strong>
-          </p>
-
-          <p>
-            ${validTikTok
-              ? `<a href="${escapeHTML(item.tiktok)}" target="_blank" rel="noopener noreferrer">Open TikTok video</a>`
-              : "TikTok link unavailable"}
-          </p>
-
-          <p>Notes: ${escapeHTML(item.notes || "None")}</p>
-          <p>Date: ${escapeHTML(date)}</p>
-        </div>
-      `;
-    }).join("");
-  }
-
-  async function openAccount() {
-    const { data, error } = await supabase.auth.getUser();
-
-    if (error || !data.user) {
-      openAuthForm("signin");
-      return;
-    }
-
-    const user = data.user;
-
-    show($("authModal"));
-    document.body.style.overflow = "hidden";
-
-    $("authContent").innerHTML = `
-      <h2>My Account</h2>
-
-      <p>Username: ${escapeHTML(user.user_metadata?.username || "User")}</p>
-      <p>Email: ${escapeHTML(user.email || "")}</p>
-
-      <hr>
-
-      <h2>My Submissions</h2>
-      <div id="mySubmissionsList">
-        Loading your submissions...
+    container.innerHTML = data.map(item => `
+      <div class="admin-submission">
+        <strong>${escapeHTML(item.element_name)}</strong>
+        <p>Status: ${escapeHTML(item.status || "pending")}</p>
+        <p>${escapeHTML(item.notes || "")}</p>
+        <a href="${escapeHTML(item.video_url)}" target="_blank" rel="noopener">OPEN VIDEO</a>
       </div>
-
-      <button type="button" id="logoutBtn">Log Out</button>
-    `;
-
-    $("logoutBtn")?.addEventListener("click", async () => {
-      const { error } = await supabase.auth.signOut();
-      if (error) return alert(error.message);
-
-      updateAccountUI(null);
-      closeModal();
-    });
-
-    await loadMySubmissions(user.id);
+    `).join("");
   }
 
-  $("accountBtn")?.addEventListener("click", openAccount);
-  $("signInBtn")?.addEventListener("click", () => openAuthForm("signin"));
-  $("signUpBtn")?.addEventListener("click", () => openAuthForm("signup"));
-
-  // =========================
   // DATA
-  // =========================
-
-  async function isAdmin() {
-    const { data, error } = await supabase.auth.getUser();
-    return !error && ADMIN_UIDS.includes(data.user?.id);
-  }
 
   async function loadData() {
     const [playerResult, elementResult] = await Promise.all([
@@ -288,13 +349,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (playerResult.error) {
       console.error(playerResult.error);
-      alert("Could not load players: " + playerResult.error.message);
+      alert("Players loading error: " + playerResult.error.message);
       return;
     }
 
     if (elementResult.error) {
       console.error(elementResult.error);
-      alert("Could not load elements: " + elementResult.error.message);
+      alert("Elements loading error: " + elementResult.error.message);
       return;
     }
 
@@ -303,733 +364,507 @@ document.addEventListener("DOMContentLoaded", () => {
 
     renderPlayers();
     renderElements();
-    renderAdminLists();
 
-    if (await isAdmin()) await loadAdminSubmissions();
+    if (isAdmin()) {
+      await loadAdminSubmissions();
+    }
   }
 
-  // =========================
-  // PLAYER RANKING
-  // =========================
+  // PLAYERS
 
   function renderPlayers() {
-    const table = $("playerTable");
-    if (!table) return;
+    const query = $("search").value.trim().toLowerCase();
+    const sort = $("sort").value;
 
-    const search = ($("search")?.value || "").toLowerCase();
-    const sort = $("sort")?.value || "points";
-
-    let list = players.filter(player =>
-      (player.name || "").toLowerCase().includes(search)
+    let data = sortedPlayers().filter(player =>
+      String(player.name || "").toLowerCase().includes(query)
     );
 
-    if (sort === "name") {
-      list.sort((a, b) => a.name.localeCompare(b.name));
-    } else {
-      list.sort((a, b) => Number(b.points) - Number(a.points));
+    if (sort === "pointsLow") {
+      data.sort((a, b) => Number(a.points || 0) - Number(b.points || 0));
     }
-
-    table.innerHTML = list.length
-      ? list.map((player, index) => `
-          <tr>
-            <td>${index + 1}</td>
-            <td>${escapeHTML(player.name)}</td>
-            <td>${Number(player.points)}</td>
-            <td>${escapeHTML(player.hardest || "")}</td>
-            <td>0</td>
-          </tr>
-        `).join("")
-      : `<tr><td colspan="5">No players found</td></tr>`;
-
-    if ($("playerTotal")) $("playerTotal").textContent = players.length;
-
-    renderPodium(list);
-  }
-
-  function renderPodium(list) {
-    if (!$("podium")) return;
-
-    $("podium").innerHTML = list.slice(0, 3).map((player, index) => `
-      <div class="podium-card">
-        <div class="podium-place">#${index + 1}</div>
-        <h3>${escapeHTML(player.name)}</h3>
-        <p>${Number(player.points)} points</p>
-      </div>
-    `).join("");
-  }
-
-  $("search")?.addEventListener("input", renderPlayers);
-  $("sort")?.addEventListener("change", renderPlayers);
-
-  // =========================
-  // ELEMENT RANKING
-  // =========================
-
-  function renderElements() {
-    const table = $("elementTable");
-    if (!table) return;
-
-    const search = ($("elementSearch")?.value || "").toLowerCase();
-    const sort = $("elementSort")?.value || "rank";
-
-    let list = elements.filter(element =>
-      element.list_type === selectedList &&
-      (
-        (element.name || "").toLowerCase().includes(search) ||
-        (element.creator || "").toLowerCase().includes(search)
-      )
-    );
 
     if (sort === "name") {
-      list.sort((a, b) => a.name.localeCompare(b.name));
-    } else {
-      list.sort((a, b) => Number(b.points) - Number(a.points));
+      data.sort((a, b) =>
+        String(a.name || "").localeCompare(String(b.name || ""))
+      );
     }
 
-    table.innerHTML = list.length
-      ? list.map((element, index) => `
-          <tr>
-            <td>${index + 1}</td>
-            <td>
-              ${element.video_url
-                ? `<a href="${escapeHTML(element.video_url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(element.name)}</a>`
-                : escapeHTML(element.name)}
-            </td>
-            <td>${escapeHTML(element.creator || "")}</td>
-            <td>${Number(element.points || 0)}</td>
-            <td>${escapeHTML(element.tier || "")}</td>
-          </tr>
-        `).join("")
-      : `<tr><td colspan="5">No elements added yet</td></tr>`;
-
-    if ($("elementsHeading")) {
-      $("elementsHeading").textContent = listNames[selectedList];
-    }
-
-    if ($("listPageTitle")) {
-      $("listPageTitle").textContent = listNames[selectedList];
-    }
+    renderPodium(data);
+    renderPlayerCards(data);
+    renderPlayerTable(data);
   }
 
-  $("elementSearch")?.addEventListener("input", renderElements);
-  $("elementSort")?.addEventListener("change", renderElements);
+  function renderPodium(data) {
+    const top = sortedPlayers().slice(0, 3);
 
-  function selectElementList(type) {
-    selectedList = type;
-    hide($("elementsSubmenu"));
-    hide($("playersSection"));
-    show($("elementsSection"));
-    $("elementsTab")?.classList.add("active");
-    $("playerTab")?.classList.remove("active");
-    renderElements();
-  }
-
-  $("backToBackBtn")?.addEventListener("click", () =>
-    selectElementList("back_to_back")
-  );
-
-  $("frontToFrontBtn")?.addEventListener("click", () =>
-    selectElementList("front_to_front")
-  );
-
-  $("gradusyBtn")?.addEventListener("click", () =>
-    selectElementList("gradusy")
-  );
-
-  $("elementsArrow")?.addEventListener("click", event => {
-    event.stopPropagation();
-    $("elementsSubmenu")?.classList.toggle("hidden");
-  });
-
-  $("elementsTab")?.addEventListener("click", () => {
-    hide($("playersSection"));
-    show($("elementsSection"));
-    $("elementsTab")?.classList.add("active");
-    $("playerTab")?.classList.remove("active");
-    renderElements();
-  });
-
-  $("playerTab")?.addEventListener("click", () => {
-    show($("playersSection"));
-    hide($("elementsSection"));
-    $("playerTab")?.classList.add("active");
-    $("elementsTab")?.classList.remove("active");
-
-    if ($("listPageTitle")) {
-      $("listPageTitle").textContent = "Player Ranking";
-    }
-
-    renderPlayers();
-  });
-
-  // =========================
-  // ADMIN PANEL
-  // =========================
-
-  async function openAdminPanel() {
-    if (!(await isAdmin())) return alert("Access denied.");
-
-    show($("adminModal"));
-    document.body.style.overflow = "hidden";
-    await loadData();
-  }
-
-  $("adminPanelBtn")?.addEventListener("click", openAdminPanel);
-
-  $("closeAdminBtn")?.addEventListener("click", () => {
-    hide($("adminModal"));
-    document.body.style.overflow = "";
-  });
-
-  $("adminModal")?.addEventListener("click", event => {
-    if (event.target === $("adminModal")) {
-      hide($("adminModal"));
-      document.body.style.overflow = "";
-    }
-  });
-
-  // ADD PLAYER
-
-  $("adminPlayerForm")?.addEventListener("submit", async event => {
-    event.preventDefault();
-
-    if (!(await isAdmin())) return alert("Access denied.");
-
-    const name = $("adminPlayerName").value.trim();
-    const points = Number($("adminPlayerPoints").value);
-    const hardest = $("adminPlayerHardest").value.trim();
-
-    if (!name || !Number.isFinite(points) || points < 0) return;
-
-    const { error } = await supabase.from("noomi_players").insert([
-      { name, points, hardest }
-    ]);
-
-    if (error) {
-      $("adminPlayerMessage").textContent = error.message;
-      return;
-    }
-
-    $("adminPlayerMessage").textContent = "Player added!";
-    event.target.reset();
-    await loadData();
-  });
-
-  // ADD ELEMENT
-
-  $("adminElementForm")?.addEventListener("submit", async event => {
-    event.preventDefault();
-
-    if (!(await isAdmin())) return alert("Access denied.");
-
-    const name = $("adminElementName").value.trim();
-    const list_type = $("adminElementList").value;
-    const creator = $("adminElementCreator").value.trim();
-    const points = Number($("adminElementPoints").value || 0);
-    const tier = $("adminElementTier").value.trim();
-    const video_url = $("adminElementVideo").value.trim();
-
-    if (!name || !Object.hasOwn(listNames, list_type)) return;
-
-    if (video_url && !/^https:\/\//i.test(video_url)) {
-      $("adminElementMessage").textContent =
-        "Please enter a valid HTTPS video link.";
-      return;
-    }
-
-    const { error } = await supabase.from("noomi_elements").insert([{
-      name,
-      list_type,
-      creator,
-      points,
-      tier,
-      video_url
-    }]);
-
-    if (error) {
-      $("adminElementMessage").textContent = error.message;
-      return;
-    }
-
-    $("adminElementMessage").textContent = "Element added!";
-    event.target.reset();
-    await loadData();
-  });
-
-  // =========================
-  // ADMIN LISTS
-  // =========================
-
-  function renderAdminLists() {
-    if ($("adminPlayersList")) {
-      $("adminPlayersList").innerHTML = players.length
-        ? players.map(player => `
-            <div class="admin-entry">
-              <span>${escapeHTML(player.name)} — ${Number(player.points)} points</span>
-              <button data-edit-player="${player.id}">Edit</button>
-              <button data-delete-player="${player.id}">Delete</button>
-            </div>
-          `).join("")
-        : "<p>No players yet.</p>";
-    }
-
-    if ($("adminElementsList")) {
-      $("adminElementsList").innerHTML = elements.length
-        ? elements.map(element => `
-            <div class="admin-entry">
-              <span>${escapeHTML(element.name)} — ${escapeHTML(listNames[element.list_type] || element.list_type)}</span>
-              <button data-edit-element="${element.id}">Edit</button>
-              <button data-delete-element="${element.id}">Delete</button>
-            </div>
-          `).join("")
-        : "<p>No elements yet.</p>";
-    }
-  }
-
-  // =========================
-  // RECORD SUBMISSIONS - ADMIN
-  // =========================
-
-  function ensureSubmissionsUI() {
-    if ($("adminSubmissionsSection")) return;
-
-    const anchor = $("adminElementsList");
-    if (!anchor) return;
-
-    const section = document.createElement("div");
-    section.id = "adminSubmissionsSection";
-    section.innerHTML = `
-      <h2>Record Submissions</h2>
-      <div id="adminSubmissionsList">Loading...</div>
-    `;
-
-    anchor.insertAdjacentElement("afterend", section);
-
-    section.addEventListener("click", async event => {
-      const button = event.target.closest("[data-submission-id]");
-      if (!button) return;
-
-      if (!(await isAdmin())) return alert("Access denied.");
-
-      const id = button.dataset.submissionId;
-      const status = button.dataset.status;
-
-      if (!id || !["accepted", "rejected"].includes(status)) return;
-
-      const entry = button.closest(".admin-entry");
-      if (!entry) return;
-
-      entry.querySelectorAll("button").forEach(btn => {
-        btn.disabled = true;
-      });
-
-      entry.remove();
-
-      const list = $("adminSubmissionsList");
-
-      if (list && !list.querySelector(".admin-entry")) {
-        list.innerHTML = "<p>No pending submissions.</p>";
-      }
-
-      const { error } = await supabase
-        .from("noomi_submissions")
-        .update({ status })
-        .eq("id", id)
-        .eq("status", "pending");
-
-      if (error) {
-        alert("Could not update submission: " + error.message);
-        await loadAdminSubmissions();
-      }
-    });
-  }
-
-  async function loadAdminSubmissions() {
-    ensureSubmissionsUI();
-
-    const list = $("adminSubmissionsList");
-    if (!list) return;
-
-    list.innerHTML = "<p>Loading submissions...</p>";
-
-    const { data, error } = await supabase
-      .from("noomi_submissions")
-      .select("*")
-      .eq("status", "pending")
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      list.innerHTML =
-        `<p>Could not load submissions: ${escapeHTML(error.message)}</p>`;
-      return;
-    }
-
-    if (!data?.length) {
-      list.innerHTML = "<p>No pending submissions.</p>";
-      return;
-    }
-
-    list.innerHTML = data.map(item => {
-      const validTikTok =
-        /^https:\/\/([a-z0-9-]+\.)*tiktok\.com\//i.test(item.tiktok || "");
-
-      const date = item.created_at
-        ? new Date(item.created_at).toLocaleString()
-        : "Unknown";
+    $("podium").innerHTML = top.map((player, index) => {
+      const rank = index + 1;
 
       return `
-        <div class="admin-entry">
-          <h3>${escapeHTML(item.element)}</h3>
-
-          <p>
-            ${validTikTok
-              ? `<a href="${escapeHTML(item.tiktok)}" target="_blank" rel="noopener noreferrer">Open TikTok video</a>`
-              : "Invalid TikTok link"}
-          </p>
-
-          <p>Notes: ${escapeHTML(item.notes || "None")}</p>
-          <p>User ID: ${escapeHTML(item.user_id || "Unknown")}</p>
-          <p>Date: ${escapeHTML(date)}</p>
-          <p>Status: <strong>Pending</strong></p>
-
-          <button data-submission-id="${escapeHTML(item.id)}" data-status="accepted">Accept</button>
-          <button data-submission-id="${escapeHTML(item.id)}" data-status="rejected">Reject</button>
+        <div class="podium-card podium-${rank}">
+          <div class="podium-rank">TOP ${rank}</div>
+          <div class="podium-name">${escapeHTML(player.name)}</div>
+          <div class="podium-points">${Number(player.points || 0)} POINTS</div>
         </div>
       `;
     }).join("");
   }
 
-  // =========================
-  // EDIT / DELETE PLAYERS
-  // =========================
+  function renderPlayerCards(data) {
+    const container = $("playerCards");
 
-  $("adminPlayersList")?.addEventListener("click", async event => {
-    const editId = event.target.dataset.editPlayer;
-    const deleteId = event.target.dataset.deletePlayer;
-
-    if (!editId && !deleteId) return;
-    if (!(await isAdmin())) return alert("Access denied.");
-
-    if (editId) {
-      const player = players.find(item => String(item.id) === editId);
-      if (!player) return;
-
-      const name = prompt("Player nickname:", player.name);
-      if (name === null) return;
-
-      const pointsInput = prompt("Points:", player.points);
-      if (pointsInput === null) return;
-
-      const hardest = prompt("Hardest:", player.hardest || "");
-      if (hardest === null) return;
-
-      const points = Number(pointsInput);
-
-      if (!name.trim() || !Number.isFinite(points) || points < 0) {
-        return alert("Invalid player data.");
-      }
-
-      const { error } = await supabase.from("noomi_players").update({
-        name: name.trim(),
-        points,
-        hardest: hardest.trim()
-      }).eq("id", editId);
-
-      if (error) return alert(error.message);
-    }
-
-    if (deleteId) {
-      if (!confirm("Delete this player?")) return;
-
-      const { error } = await supabase
-        .from("noomi_players")
-        .delete()
-        .eq("id", deleteId);
-
-      if (error) return alert(error.message);
-    }
-
-    await loadData();
-  });
-
-  // =========================
-  // EDIT / DELETE ELEMENTS
-  // =========================
-
-  $("adminElementsList")?.addEventListener("click", async event => {
-    const editId = event.target.dataset.editElement;
-    const deleteId = event.target.dataset.deleteElement;
-
-    if (!editId && !deleteId) return;
-    if (!(await isAdmin())) return alert("Access denied.");
-
-    if (editId) {
-      const element = elements.find(item => String(item.id) === editId);
-      if (!element) return;
-
-      const name = prompt("Element name:", element.name);
-      if (name === null) return;
-
-      const creator = prompt("Creator:", element.creator || "");
-      if (creator === null) return;
-
-      const pointsInput = prompt("Points:", element.points || 0);
-      if (pointsInput === null) return;
-
-      const tier = prompt("Tier:", element.tier || "");
-      if (tier === null) return;
-
-      const video_url = prompt("Video link:", element.video_url || "");
-      if (video_url === null) return;
-
-      const list_type = prompt(
-        "List: gradusy, back_to_back, front_to_front",
-        element.list_type
-      );
-
-      if (list_type === null) return;
-
-      const points = Number(pointsInput);
-
-      if (
-        !name.trim() ||
-        !Number.isFinite(points) ||
-        points < 0 ||
-        !Object.hasOwn(listNames, list_type)
-      ) {
-        return alert("Invalid element data.");
-      }
-
-      if (video_url.trim() && !/^https:\/\//i.test(video_url.trim())) {
-        return alert("Please enter a valid HTTPS video link.");
-      }
-
-      const { error } = await supabase.from("noomi_elements").update({
-        name: name.trim(),
-        creator: creator.trim(),
-        points,
-        tier: tier.trim(),
-        video_url: video_url.trim(),
-        list_type
-      }).eq("id", editId);
-
-      if (error) return alert(error.message);
-    }
-
-    if (deleteId) {
-      if (!confirm("Delete this element?")) return;
-
-      const { error } = await supabase
-        .from("noomi_elements")
-        .delete()
-        .eq("id", deleteId);
-
-      if (error) return alert(error.message);
-    }
-
-    await loadData();
-  });
-
-  // =========================
-  // SUBMIT A RECORD
-  // =========================
-
-  async function openRecordForm() {
-    const { data, error } = await supabase.auth.getSession();
-
-    if (error) return alert(error.message);
-
-    if (!data.session?.user) {
-      openAuthForm("signin");
+    if (!data.length) {
+      container.innerHTML = `<p class="empty-state">No players found.</p>`;
       return;
     }
 
-    show($("authModal"));
-    document.body.style.overflow = "hidden";
+    container.innerHTML = data.map(player => {
+      const rank = playerRank(player);
+      const cls = rankClass(rank);
 
-    $("authContent").innerHTML = `
-      <div class="record-form">
-        <h2>Submit a record</h2>
-        <p class="form-description">Submit your completion for review.</p>
+      return `
+        <article class="player-card ${cls}" data-player-id="${escapeHTML(player.id)}">
+          <div class="player-visual">
+            <div class="skin-placeholder"></div>
+          </div>
 
-        <form id="recordSubmissionForm">
-          <label for="recordElement">Element</label>
-          <input id="recordElement" type="text" required>
+          <div class="player-details">
+            <div class="player-rank">GLOBAL RANK ${rankLabel(rank)}</div>
+            <div class="player-nickname">${escapeHTML(player.name)}</div>
 
-          <label for="tiktokLink">TikTok</label>
-          <input id="tiktokLink" type="url" placeholder="https://www.tiktok.com/" required>
+            <div class="player-stats">
+              <div class="player-stat">
+                <label>POINTS</label>
+                <strong>${Number(player.points || 0)}</strong>
+              </div>
 
-          <label for="recordNotes">Notes or comments (OPTIONAL)</label>
-          <textarea id="recordNotes" rows="5"></textarea>
+              <div class="player-stat">
+                <label>FIRST</label>
+                <strong>${Number(player.first || 0)}</strong>
+              </div>
 
-          <button type="submit" class="submit-record-button">Submit record</button>
-          <p id="recordFormMessage"></p>
-        </form>
-      </div>
-    `;
+              <div class="player-stat">
+                <label>HARDEST</label>
+                <strong>${escapeHTML(player.hardest || "-")}</strong>
+              </div>
+            </div>
 
-    $("recordSubmissionForm").addEventListener("submit", async event => {
-      event.preventDefault();
+            ${isAdmin() ? `<div class="admin-hint">CLICK TO EDIT / DELETE</div>` : ""}
+          </div>
+        </article>
+      `;
+    }).join("");
 
-      const element = $("recordElement").value.trim();
-      const tiktok = $("tiktokLink").value.trim();
-      const notes = $("recordNotes").value.trim();
-      const message = $("recordFormMessage");
-      const button = event.target.querySelector("button[type='submit']");
+    container.querySelectorAll(".player-card").forEach(card => {
+      card.addEventListener("click", () => {
+        const player = players.find(p => String(p.id) === card.dataset.playerId);
+        if (!player) return;
 
-      if (!element) {
-        message.textContent = "Please enter an element.";
-        return;
-      }
-
-      if (!/^https:\/\/([a-z0-9-]+\.)*tiktok\.com\//i.test(tiktok)) {
-        message.textContent = "Please enter a valid TikTok link.";
-        return;
-      }
-
-      button.disabled = true;
-      button.textContent = "Submitting...";
-
-      try {
-        const { data: userData, error: userError } =
-          await supabase.auth.getUser();
-
-        if (userError || !userData.user) {
-          throw new Error("Please sign in again.");
+        if (isAdmin()) {
+          openEditPlayer(player);
+        } else {
+          openPlayerProfile(player);
         }
-
-        const { error: insertError } = await supabase
-          .from("noomi_submissions")
-          .insert([{
-            user_id: userData.user.id,
-            element,
-            tiktok,
-            notes
-          }]);
-
-        if (insertError) throw insertError;
-
-        message.textContent = "Record submitted successfully!";
-        event.target.reset();
-      } catch (error) {
-        message.textContent = error.message;
-      } finally {
-        button.disabled = false;
-        button.textContent = "Submit record";
-      }
+      });
     });
   }
 
-  $("submitRecordBtn")?.addEventListener("click", openRecordForm);
+  function renderPlayerTable(data) {
+    $("playerTable").innerHTML = data.map(player => {
+      const rank = playerRank(player);
 
-  // =========================
-  // NAVIGATION
-  // =========================
+      return `
+        <tr>
+          <td class="rank-cell">${rank}</td>
+          <td class="name-cell">${escapeHTML(player.name)}</td>
+          <td>${Number(player.points || 0)}</td>
+          <td>${Number(player.first || 0)}</td>
+          <td>${escapeHTML(player.hardest || "-")}</td>
+        </tr>
+      `;
+    }).join("");
+  }
 
-  function openList(type = "players") {
-    hide($("homePage"));
-    show($("listPage"));
+  function openPlayerProfile(player) {
+    const rank = playerRank(player);
 
-    if (type === "elements") {
-      $("elementsTab")?.click();
-    } else {
-      $("playerTab")?.click();
+    $("profileContent").innerHTML = `
+      <h2>${escapeHTML(player.name)}</h2>
+      <p class="player-rank">GLOBAL RANK #${rank}</p>
+
+      <div class="profile-stats">
+        <div class="profile-stat-box">
+          <label>POINTS</label>
+          <strong>${Number(player.points || 0)}</strong>
+        </div>
+
+        <div class="profile-stat-box">
+          <label>FIRST</label>
+          <strong>${Number(player.first || 0)}</strong>
+        </div>
+
+        <div class="profile-stat-box">
+          <label>HARDEST</label>
+          <strong>${escapeHTML(player.hardest || "-")}</strong>
+        </div>
+
+        <div class="profile-stat-box">
+          <label>RANK</label>
+          <strong>#${rank}</strong>
+        </div>
+      </div>
+    `;
+
+    openModal("profileModal");
+  }
+
+  function openEditPlayer(player) {
+    $("editPlayerId").value = player.id;
+    $("editPlayerName").value = player.name || "";
+    $("editPlayerPoints").value = player.points ?? 0;
+    $("editPlayerFirst").value = player.first ?? 0;
+    $("editPlayerHardest").value = player.hardest || "";
+
+    message("editPlayerMessage", "");
+    openModal("editPlayerModal");
+  }
+
+  $("editPlayerForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    if (!isAdmin()) return;
+
+    const id = $("editPlayerId").value;
+
+    const update = {
+      name: $("editPlayerName").value.trim(),
+      points: Number($("editPlayerPoints").value),
+      first: Number($("editPlayerFirst").value || 0),
+      hardest: $("editPlayerHardest").value.trim()
+    };
+
+    message("editPlayerMessage", "Saving...");
+
+    const { error } = await supabase
+      .from("noomi_players")
+      .update(update)
+      .eq("id", id);
+
+    if (error) {
+      message("editPlayerMessage", error.message);
+      return;
     }
 
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  function goHome() {
-    hide($("listPage"));
-    show($("homePage"));
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  $("exploreBtn")?.addEventListener("click", () => openList("players"));
-  $("backHomeBtn")?.addEventListener("click", goHome);
-
-  // =========================
-  // SIDE MENU
-  // =========================
-
-  const menu = $("sideMenu");
-  const overlay = $("menuOverlay");
-
-  function openMenu() {
-    menu?.classList.add("open");
-    show(overlay);
-  }
-
-  $("menuBtn")?.addEventListener("click", openMenu);
-  $("closeMenuBtn")?.addEventListener("click", closeMenu);
-  overlay?.addEventListener("click", closeMenu);
-
-  $("listsToggle")?.addEventListener("click", () => {
-    $("listsSubmenu")?.classList.toggle("hidden");
+    closeModal("editPlayerModal");
+    await loadData();
   });
 
-  $("languagesToggle")?.addEventListener("click", () => {
-    $("languagesSubmenu")?.classList.toggle("hidden");
-  });
+  $("deletePlayerBtn").addEventListener("click", async () => {
+    if (!isAdmin()) return;
 
-  $("menuPlayersBtn")?.addEventListener("click", () => {
-    closeMenu();
-    openList("players");
-  });
+    const id = $("editPlayerId").value;
+    const player = players.find(p => String(p.id) === String(id));
 
-  $("menuElementsBtn")?.addEventListener("click", () => {
-    closeMenu();
-    openList("elements");
-  });
+    if (!player) return;
 
-  // =========================
-  // LANGUAGE BUTTONS
-  // =========================
+    if (!confirm(`Delete ${player.name}?`)) return;
 
-  $("englishBtn")?.addEventListener("click", () => {
-    closeMenu();
-    alert("English selected.");
-  });
+    const { error } = await supabase
+      .from("noomi_players")
+      .delete()
+      .eq("id", id);
 
-  $("russianBtn")?.addEventListener("click", () => {
-    closeMenu();
-    alert("Русский язык будет добавлен отдельно.");
-  });
-
-  $("closeAuthBtn")?.addEventListener("click", closeModal);
-
-  $("authModal")?.addEventListener("click", event => {
-    if (event.target === $("authModal")) closeModal();
-  });
-
-  $("closeProfileBtn")?.addEventListener("click", () =>
-    hide($("profileModal"))
-  );
-
-  $("profileModal")?.addEventListener("click", event => {
-    if (event.target === $("profileModal")) {
-      hide($("profileModal"));
+    if (error) {
+      message("editPlayerMessage", error.message);
+      return;
     }
+
+    closeModal("editPlayerModal");
+    await loadData();
   });
 
-  // =========================
-  // SESSION / INITIAL LOAD
-  // =========================
+  $("search").addEventListener("input", renderPlayers);
+  $("sort").addEventListener("change", renderPlayers);
 
-  supabase.auth.onAuthStateChange((_event, session) => {
-    updateAccountUI(session?.user || null);
+  // ELEMENTS
+
+  function renderElements() {
+    const query = $("elementSearch").value.trim().toLowerCase();
+    const sort = $("elementSort").value;
+
+    let data = elements.filter(element =>
+      element.list_type === selectedList &&
+      String(element.name || "").toLowerCase().includes(query)
+    );
+
+    if (sort === "pointsLow") {
+      data.sort((a, b) => Number(a.points || 0) - Number(b.points || 0));
+    }
+
+    if (sort === "name") {
+      data.sort((a, b) =>
+        String(a.name || "").localeCompare(String(b.name || ""))
+      );
+    }
+
+    $("elementTable").innerHTML = data.map((element, index) => `
+      <tr>
+        <td>${index + 1}</td>
+        <td class="name-cell">${escapeHTML(element.name)}</td>
+        <td>${escapeHTML(element.creator || "-")}</td>
+        <td>${Number(element.points || 0)}</td>
+        <td>${escapeHTML(element.tier || "-")}</td>
+        <td>
+          ${element.video_url
+            ? `<a href="${escapeHTML(element.video_url)}" target="_blank" rel="noopener">VIDEO</a>`
+            : "-"}
+        </td>
+      </tr>
+    `).join("");
+
+    if (!data.length) {
+      $("elementTable").innerHTML =
+        `<tr><td colspan="6">No elements found.</td></tr>`;
+    }
+  }
+
+  $("elementSearch").addEventListener("input", renderElements);
+  $("elementSort").addEventListener("change", renderElements);
+
+  // ADMIN PANEL
+
+  $("adminPanelBtn").addEventListener("click", async () => {
+    if (!isAdmin()) return;
+    openModal("adminModal");
+    await loadAdminSubmissions();
   });
+
+  $("addPlayerForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    if (!isAdmin()) return;
+
+    const player = {
+      name: $("adminPlayerName").value.trim(),
+      points: Number($("adminPlayerPoints").value),
+      first: Number($("adminPlayerFirst").value || 0),
+      hardest: $("adminPlayerHardest").value.trim()
+    };
+
+    message("adminPlayerMessage", "Adding player...");
+
+    const { error } = await supabase
+      .from("noomi_players")
+      .insert(player);
+
+    if (error) {
+      message("adminPlayerMessage", error.message);
+      return;
+    }
+
+    $("addPlayerForm").reset();
+    message("adminPlayerMessage", "Player added successfully.");
+    await loadData();
+  });
+
+  $("addElementForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    if (!isAdmin()) return;
+
+    const element = {
+      name: $("adminElementName").value.trim(),
+      list_type: $("adminElementList").value,
+      creator: $("adminElementCreator").value.trim(),
+      points: Number($("adminElementPoints").value),
+      tier: $("adminElementTier").value.trim(),
+      video_url: $("adminElementVideo").value.trim()
+    };
+
+    message("adminElementMessage", "Adding element...");
+
+    const { error } = await supabase
+      .from("noomi_elements")
+      .insert(element);
+
+    if (error) {
+      message("adminElementMessage", error.message);
+      return;
+    }
+
+    $("addElementForm").reset();
+    message("adminElementMessage", "Element added successfully.");
+    await loadData();
+  });
+
+  // SUBMISSIONS MODERATION
+
+  async function loadAdminSubmissions() {
+    if (!isAdmin()) return;
+
+    const container = $("adminSubmissionsList");
+    container.innerHTML = `<p class="empty-state">Loading...</p>`;
+
+    const { data, error } = await supabase
+      .from("noomi_submissions")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      container.innerHTML =
+        `<p class="empty-state">${escapeHTML(error.message)}</p>`;
+      return;
+    }
+
+    submissions = data || [];
+
+    const pending = submissions.filter(s =>
+      String(s.status || "pending").toLowerCase() === "pending"
+    );
+
+    if (!pending.length) {
+      container.innerHTML = `<p class="empty-state">No pending submissions.</p>`;
+      return;
+    }
+
+    container.innerHTML = pending.map(submission => `
+      <article class="admin-submission">
+        <strong>${escapeHTML(submission.element_name)}</strong>
+
+        <p>Submitted by: ${escapeHTML(submission.username || submission.user_id || "Unknown")}</p>
+        <p>${escapeHTML(submission.notes || "")}</p>
+
+        <a href="${escapeHTML(submission.video_url)}"
+           target="_blank" rel="noopener">OPEN TIKTOK</a>
+
+        <div class="submission-actions">
+          <button class="primary-btn accept-submission"
+            data-id="${escapeHTML(submission.id)}">ACCEPT</button>
+
+          <button class="danger-btn reject-submission"
+            data-id="${escapeHTML(submission.id)}">REJECT</button>
+        </div>
+      </article>
+    `).join("");
+
+    container.querySelectorAll(".accept-submission").forEach(button => {
+      button.addEventListener("click", () =>
+        moderateSubmission(button.dataset.id, "accepted")
+      );
+    });
+
+    container.querySelectorAll(".reject-submission").forEach(button => {
+      button.addEventListener("click", () =>
+        moderateSubmission(button.dataset.id, "rejected")
+      );
+    });
+  }
+
+  async function moderateSubmission(id, status) {
+    if (!isAdmin()) return;
+
+    const { error } = await supabase
+      .from("noomi_submissions")
+      .update({ status })
+      .eq("id", id);
+
+    if (error) {
+      alert(error.message);
+      return;
+    }
+
+    await loadAdminSubmissions();
+  }
+
+  // SUBMIT A RECORD
+
+  $("submitRecordBtn").addEventListener("click", () => {
+    if (!currentUser) {
+      openAuthForm("signin");
+      message("authMessage", "Sign in before submitting a record.");
+      return;
+    }
+
+    message("submissionMessage", "");
+    openModal("submitModal");
+  });
+
+  $("submitRecordForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    if (!currentUser) {
+      message("submissionMessage", "Please sign in first.");
+      return;
+    }
+
+    const elementName = $("submissionElement").value.trim();
+    const videoUrl = $("submissionVideo").value.trim();
+    const notes = $("submissionNotes").value.trim();
+
+    if (!/tiktok\.com/i.test(videoUrl)) {
+      message("submissionMessage", "Please enter a TikTok video link.");
+      return;
+    }
+
+    message("submissionMessage", "Submitting...");
+
+    const submission = {
+      user_id: currentUser.id,
+      element_name: elementName,
+      video_url: videoUrl,
+      notes,
+      status: "pending"
+    };
+
+    const { error } = await supabase
+      .from("noomi_submissions")
+      .insert(submission);
+
+    if (error) {
+      message("submissionMessage", error.message);
+      return;
+    }
+
+    $("submitRecordForm").reset();
+    message("submissionMessage", "Submitted successfully! Awaiting moderation.");
+  });
+
+  // MODAL CLOSE
+
+  document.querySelectorAll("[data-close]").forEach(button => {
+    button.addEventListener("click", () => {
+      closeModal(button.dataset.close);
+    });
+  });
+
+  document.querySelectorAll(".modal").forEach(modal => {
+    modal.addEventListener("click", event => {
+      if (event.target === modal) {
+        modal.classList.add("hidden");
+      }
+    });
+  });
+
+  // INITIALIZATION
 
   async function init() {
-    const { data, error } = await supabase.auth.getSession();
+    const { data } = await supabase.auth.getSession();
+    currentUser = data.session?.user || null;
 
-    if (error) console.error(error);
+    updateAccountUI();
 
-    updateAccountUI(data?.session?.user || null);
+    supabase.auth.onAuthStateChange((_event, session) => {
+      currentUser = session?.user || null;
+      updateAccountUI();
+
+      setTimeout(() => {
+        loadData();
+      }, 0);
+    });
+
     await loadData();
   }
 
   init();
-
-  console.log("GLOBAL NOOMIPLAYER LIST loaded.");
 });
