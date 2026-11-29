@@ -1,6 +1,9 @@
 document.addEventListener("DOMContentLoaded", () => {
+  // SUPABASE
   const SUPABASE_URL = "https://tfrzzhswlnmtjsnyomqk.supabase.co";
   const SUPABASE_KEY = "sb_publishable_Xlbgc2KzoELblAov_BOkCA_wacCGPZz";
+  const SKIN_BUCKET = "player-skins";
+  const MAX_SKIN_SIZE = 5 * 1024 * 1024;
 
   const ADMIN_UIDS = [
     "b3a0e864-75bb-46c3-bc1b-e2f289be977c",
@@ -27,6 +30,8 @@ document.addEventListener("DOMContentLoaded", () => {
     back_to_back: "BACK TO BACK",
     front_to_front: "FRONT TO FRONT"
   };
+
+  // HELPERS
 
   function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -62,6 +67,129 @@ document.addEventListener("DOMContentLoaded", () => {
     return !!currentUser && ADMIN_UIDS.includes(currentUser.id);
   }
 
+  // SKIN UPLOAD
+
+  function validateSkin(file) {
+    if (!file) return "Choose an image first.";
+
+    const allowedTypes = [
+      "image/png",
+      "image/jpeg",
+      "image/webp"
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      return "Only PNG, JPG and WEBP images are supported.";
+    }
+
+    if (file.size > MAX_SKIN_SIZE) {
+      return "Image must be smaller than 5 MB.";
+    }
+
+    return null;
+  }
+
+  async function uploadPlayerSkin(playerId, file) {
+    if (!isAdmin()) {
+      throw new Error("Admin access required.");
+    }
+
+    const validationError = validateSkin(file);
+
+    if (validationError) {
+      throw new Error(validationError);
+    }
+
+    const extensions = {
+      "image/png": "png",
+      "image/jpeg": "jpg",
+      "image/webp": "webp"
+    };
+
+    const extension = extensions[file.type];
+    const filePath = `${playerId}/${Date.now()}-${Math.random()
+      .toString(36).slice(2)}.${extension}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from(SKIN_BUCKET)
+      .upload(filePath, file, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType: file.type
+      });
+
+    if (uploadError) {
+      throw uploadError;
+    }
+
+    const { data } = supabase.storage
+      .from(SKIN_BUCKET)
+      .getPublicUrl(filePath);
+
+    if (!data?.publicUrl) {
+      throw new Error("Could not get the image URL.");
+    }
+
+    return data.publicUrl;
+  }
+
+  function setupSkinPreview(inputId, previewId) {
+    const input = $(inputId);
+    const preview = $(previewId);
+
+    if (!input || !preview) return;
+
+    input.addEventListener("change", () => {
+      const file = input.files?.[0];
+
+      if (!file) {
+        preview.removeAttribute("src");
+        hide(previewId);
+        return;
+      }
+
+      const error = validateSkin(file);
+
+      if (error) {
+        alert(error);
+        input.value = "";
+        preview.removeAttribute("src");
+        hide(previewId);
+        return;
+      }
+
+      if (preview.dataset.objectUrl) {
+        URL.revokeObjectURL(preview.dataset.objectUrl);
+      }
+
+      const objectUrl = URL.createObjectURL(file);
+
+      preview.dataset.objectUrl = objectUrl;
+      preview.src = objectUrl;
+      show(previewId);
+    });
+  }
+
+  function clearSkinPreview(inputId, previewId) {
+    const input = $(inputId);
+    const preview = $(previewId);
+
+    if (input) input.value = "";
+
+    if (preview) {
+      if (preview.dataset.objectUrl) {
+        URL.revokeObjectURL(preview.dataset.objectUrl);
+      }
+
+      delete preview.dataset.objectUrl;
+      preview.removeAttribute("src");
+      hide(previewId);
+    }
+  }
+
+  setupSkinPreview("adminPlayerSkin", "adminPlayerSkinPreview");
+  setupSkinPreview("editPlayerSkin", "editPlayerSkinPreview");
+
   // GLOBAL PLAYER RANKING
 
   function sortedPlayers() {
@@ -72,17 +200,14 @@ document.addEventListener("DOMContentLoaded", () => {
       const firstA = Number(a.first || 0);
       const firstB = Number(b.first || 0);
 
-      // 1. Points: higher is better
       if (pointsA !== pointsB) {
         return pointsB - pointsA;
       }
 
-      // 2. First: higher is better when Points are equal
       if (firstA !== firstB) {
         return firstB - firstA;
       }
 
-      // 3. Alphabetical order when both values are equal
       return String(a.name || "").localeCompare(
         String(b.name || "")
       );
@@ -173,18 +298,24 @@ document.addEventListener("DOMContentLoaded", () => {
   $("playerTab").addEventListener("click", () => {
     $("playerTab").classList.add("active");
     $("elementsTab").classList.remove("active");
+
     show("playersSection");
     hide("elementsSection");
+
     $("listTitle").textContent = "PLAYER RANKING";
+
     renderPlayers();
   });
 
   $("elementsTab").addEventListener("click", () => {
     $("elementsTab").classList.add("active");
     $("playerTab").classList.remove("active");
+
     hide("playersSection");
     show("elementsSection");
+
     $("listTitle").textContent = "ELEMENTS";
+
     renderElements();
   });
 
@@ -454,7 +585,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // PODIUM
 
-  function renderPodium(data) {
+  function renderPodium() {
     const top = sortedPlayers().slice(0, 3);
 
     $("podium").innerHTML = top.map((player, index) => {
@@ -472,7 +603,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }).join("");
   }
 
-  // TOP 10 PLAYER CARDS
+  // TOP 10 CARDS
 
   function renderPlayerCards(data) {
     const container = $("playerCards");
@@ -486,13 +617,22 @@ document.addEventListener("DOMContentLoaded", () => {
       const rank = playerRank(player);
       const cls = rankClass(rank);
 
+      const skinMarkup = player.skin_url
+        ? `<img
+             class="player-skin-image"
+             src="${escapeHTML(player.skin_url)}"
+             alt="${escapeHTML(player.name)} skin"
+             loading="lazy"
+           >`
+        : `<div class="skin-placeholder"></div>`;
+
       return `
         <article
           class="player-card ${cls}"
           data-player-id="${escapeHTML(player.id)}"
         >
           <div class="player-visual">
-            <div class="skin-placeholder"></div>
+            ${skinMarkup}
           </div>
 
           <div class="player-details">
@@ -597,7 +737,6 @@ document.addEventListener("DOMContentLoaded", () => {
         <h2>${escapeHTML(player.name)}</h2>
         <p>GLOBAL RANK #${playerRank(player)}</p>
       </div>
-
       <p class="empty-state">Loading completed elements...</p>
     `;
 
@@ -799,10 +938,7 @@ document.addEventListener("DOMContentLoaded", () => {
           const videoUrl = $("profileCompletionVideo").value.trim();
 
           if (!elementId) {
-            message(
-              "profileCompletionMessage",
-              "Select an element."
-            );
+            message("profileCompletionMessage", "Select an element.");
             return;
           }
 
@@ -829,10 +965,7 @@ document.addEventListener("DOMContentLoaded", () => {
             });
 
           if (insertError) {
-            message(
-              "profileCompletionMessage",
-              insertError.message
-            );
+            message("profileCompletionMessage", insertError.message);
             return;
           }
 
@@ -876,6 +1009,13 @@ document.addEventListener("DOMContentLoaded", () => {
     $("editPlayerFirst").value = player.first ?? 0;
     $("editPlayerHardest").value = player.hardest || "";
 
+    clearSkinPreview("editPlayerSkin", "editPlayerSkinPreview");
+
+    if (player.skin_url) {
+      $("editPlayerSkinPreview").src = player.skin_url;
+      show("editPlayerSkinPreview");
+    }
+
     message("editPlayerMessage", "");
     openModal("editPlayerModal");
   }
@@ -886,6 +1026,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!isAdmin()) return;
 
     const id = $("editPlayerId").value;
+    const skinFile = $("editPlayerSkin").files?.[0];
 
     const update = {
       name: $("editPlayerName").value.trim(),
@@ -896,28 +1037,35 @@ document.addEventListener("DOMContentLoaded", () => {
 
     message("editPlayerMessage", "Saving...");
 
-    const { error } = await supabase
-      .from("noomi_players")
-      .update(update)
-      .eq("id", id);
+    try {
+      if (skinFile) {
+        message("editPlayerMessage", "Uploading skin...");
 
-    if (error) {
-      message("editPlayerMessage", error.message);
-      return;
-    }
+        update.skin_url = await uploadPlayerSkin(id, skinFile);
+      }
 
-    closeModal("editPlayerModal");
+      const { error } = await supabase
+        .from("noomi_players")
+        .update(update)
+        .eq("id", id);
 
-    await loadData();
+      if (error) throw error;
 
-    if (currentProfilePlayer) {
+      clearSkinPreview("editPlayerSkin", "editPlayerSkinPreview");
+      closeModal("editPlayerModal");
+
+      await loadData();
+
       const updatedPlayer = players.find(
         p => String(p.id) === String(id)
       );
 
       if (updatedPlayer) {
+        currentProfilePlayer = updatedPlayer;
         await openPlayerProfile(updatedPlayer);
       }
+    } catch (error) {
+      message("editPlayerMessage", error.message);
     }
   });
 
@@ -1011,12 +1159,23 @@ document.addEventListener("DOMContentLoaded", () => {
     await loadAdminSubmissions();
   });
 
-  // ADD PLAYER
+  // ADD PLAYER WITH SKIN
 
   $("addPlayerForm").addEventListener("submit", async event => {
     event.preventDefault();
 
     if (!isAdmin()) return;
+
+    const skinFile = $("adminPlayerSkin").files?.[0];
+
+    if (skinFile) {
+      const validationError = validateSkin(skinFile);
+
+      if (validationError) {
+        message("adminPlayerMessage", validationError);
+        return;
+      }
+    }
 
     const player = {
       name: $("adminPlayerName").value.trim(),
@@ -1027,20 +1186,43 @@ document.addEventListener("DOMContentLoaded", () => {
 
     message("adminPlayerMessage", "Adding player...");
 
-    const { error } = await supabase
-      .from("noomi_players")
-      .insert(player);
+    try {
+      const { data: newPlayer, error: insertError } = await supabase
+        .from("noomi_players")
+        .insert(player)
+        .select()
+        .single();
 
-    if (error) {
+      if (insertError) throw insertError;
+
+      if (skinFile) {
+        message("adminPlayerMessage", "Uploading player skin...");
+
+        const skinUrl = await uploadPlayerSkin(newPlayer.id, skinFile);
+
+        const { error: updateError } = await supabase
+          .from("noomi_players")
+          .update({ skin_url: skinUrl })
+          .eq("id", newPlayer.id);
+
+        if (updateError) {
+          throw new Error(
+            "Player was added, but saving the skin URL failed: " +
+            updateError.message
+          );
+        }
+      }
+
+      $("addPlayerForm").reset();
+      clearSkinPreview("adminPlayerSkin", "adminPlayerSkinPreview");
+
+      message("adminPlayerMessage", "Player added successfully!");
+
+      await loadData();
+    } catch (error) {
       message("adminPlayerMessage", error.message);
-      return;
+      await loadData();
     }
-
-    $("addPlayerForm").reset();
-
-    message("adminPlayerMessage", "Player added successfully.");
-
-    await loadData();
   });
 
   // ADD ELEMENT
@@ -1245,9 +1427,13 @@ document.addEventListener("DOMContentLoaded", () => {
   // INITIALIZATION
 
   async function init() {
-    const { data } = await supabase.auth.getSession();
+    const { data, error } = await supabase.auth.getSession();
 
-    currentUser = data.session?.user || null;
+    if (error) {
+      console.error("Session error:", error);
+    }
+
+    currentUser = data?.session?.user || null;
 
     updateAccountUI();
 
