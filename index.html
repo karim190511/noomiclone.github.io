@@ -9,46 +9,14 @@
 
   <style>
     .skin-upload-preview {
-      display: block;
-      width: 150px;
-      height: 150px;
-      object-fit: contain;
-      background: #171717;
-      border-radius: 12px;
-      padding: 10px;
-      margin: 12px 0;
+      display:block;width:150px;height:150px;object-fit:contain;
+      background:#171717;border-radius:12px;padding:10px;margin:12px 0;
     }
-
-    .player-skin-image {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      display: block;
-    }
-
-    .skin-upload-label {
-      display: block;
-      margin-top: 12px;
-      margin-bottom: 7px;
-      font-size: 12px;
-      font-weight: bold;
-    }
-
-    .skin-upload-note {
-      font-size: 12px;
-      opacity: .7;
-      margin-top: 6px;
-    }
-
-    .skin-placeholder {
-      width: 100%;
-      height: 100%;
-    }
-
-    .swap-ranks-form select {
-      width: 100%;
-      margin-bottom: 12px;
-    }
+    .player-skin-image {width:100%;height:100%;object-fit:contain;display:block}
+    .skin-upload-label {display:block;margin-top:12px;margin-bottom:7px;font-size:12px;font-weight:bold}
+    .skin-upload-note {font-size:12px;opacity:.7;margin-top:6px}
+    .skin-placeholder {width:100%;height:100%}
+    .swap-ranks-form select,.swap-elements-form select {width:100%;margin-bottom:12px}
   </style>
 </head>
 
@@ -64,12 +32,9 @@
 
   <aside id="sideMenu" class="side-menu">
     <div class="menu-header">
-      <span>MENU</span>
-      <button id="closeMenuBtn">✕</button>
+      <span>MENU</span><button id="closeMenuBtn">✕</button>
     </div>
-
     <button id="homeMenuBtn" class="menu-item">Home</button>
-
     <div class="menu-group">
       <button id="listsMenuBtn" class="menu-item">Lists ▾</button>
       <div id="listsSubmenu" class="submenu hidden">
@@ -77,7 +42,6 @@
         <button id="elementsMenuBtn">Elements</button>
       </div>
     </div>
-
     <div class="menu-group">
       <button id="languageMenuBtn" class="menu-item">Language ▾</button>
       <div id="languageSubmenu" class="submenu hidden">
@@ -85,7 +49,6 @@
         <button data-lang="ru">Русский</button>
       </div>
     </div>
-
     <button id="signInMenuBtn" class="menu-item">Sign in</button>
     <button id="signUpMenuBtn" class="menu-item">Sign up</button>
   </aside>
@@ -96,42 +59,22 @@
         <div class="hero-tag">GLOBAL RANKING</div>
         <h1>NOOMI<span>PLAYER LIST</span></h1>
         <p>Global NoomiPlayer rankings.</p>
-
         <div class="hero-buttons">
           <button id="exploreBtn" class="primary-btn">EXPLORE RANKING</button>
           <button id="submitRecordBtn" class="secondary-btn">SUBMIT A RECORD</button>
         </div>
       </section>
-
       <section class="home-info">
-        <div class="info-card">
-          <span class="info-number">01</span>
-          <h3>PLAYER RANKING</h3>
-          <p>Players ranked by their points and achievements.</p>
-        </div>
-
-        <div class="info-card">
-          <span class="info-number">02</span>
-          <h3>ELEMENTS</h3>
-          <p>Explore the element lists and their creators.</p>
-        </div>
-
-        <div class="info-card">
-          <span class="info-number">03</span>
-          <h3>SUBMISSIONS</h3>
-          <p>Submit your records for review.</p>
-        </div>
+        <div class="info-card"><span class="info-number">01</span><h3>PLAYER RANKING</h3><p>Players ranked by their points and achievements.</p></div>
+        <div class="info-card"><span class="info-number">02</span><h3>ELEMENTS</h3><p>Explore the element lists and their creators.</p></div>
+        <div class="info-card"><span class="info-number">03</span><h3>SUBMISSIONS</h3><p>Submit your records for review.</p></div>
       </section>
     </section>
 
     <section id="listPage" class="list-page hidden">
       <button id="backHomeBtn" class="back-btn">← HOME</button>
-
       <div class="list-heading">
-        <div>
-          <div class="hero-tag">GLOBAL DATABASE</div>
-          <h1 id="listTitle">PLAYER RANKING</h1>
-        </div>
+        <div><div class="hero-tag">GLOBAL DATABASE</div><h1 id="listTitle">PLAYER RANKING</h1></div>
       </div>
 
       <div class="list-tabs">
@@ -148,36 +91,18 @@
             <option value="name">Name: A-Z</option>
           </select>
         </div>
-
         <div id="podium" class="podium"></div>
-
-        <div class="ranking-title">
-          <h2>PLAYER RANKING</h2>
-          <span>GLOBAL</span>
-        </div>
-
+        <div class="ranking-title"><h2>PLAYER RANKING</h2><span>GLOBAL</span></div>
         <div id="playerCards" class="player-cards"></div>
-
         <div class="table-wrap">
           <table class="ranking-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>PLAYER</th>
-                <th>POINTS</th>
-                <th>FIRST</th>
-                <th>HARDEST</th>
-              </tr>
-            </thead>
+            <thead><tr><th>#</th><th>PLAYER</th><th>POINTS</th><th>FIRST</th><th>HARDEST</th></tr></thead>
             <tbody id="playerTable"></tbody>
           </table>
         </div>
-
         <section class="records-section">
           <h2>RECENT RECORDS</h2>
-          <div id="recordsList" class="records-list">
-            <p class="empty-state">No records available.</p>
-          </div>
+          <div id="recordsList" class="records-list"><p class="empty-state">No records available.</p></div>
         </section>
       </section>
 
@@ -188,33 +113,19 @@
           <button id="gradusyBtn" class="element-list-btn">GRADUSY</button>
           <button id="futureListBtn" class="element-list-btn">FUTURE LIST</button>
         </div>
-
         <div class="toolbar">
           <input id="elementSearch" type="search" placeholder="Search element...">
           <select id="elementSort">
+            <option value="position">Manual order</option>
             <option value="points">Points: highest</option>
             <option value="pointsLow">Points: lowest</option>
             <option value="name">Name: A-Z</option>
           </select>
         </div>
-
-        <div class="ranking-title">
-          <h2 id="elementListTitle">GRADUSY</h2>
-          <span>ELEMENTS</span>
-        </div>
-
+        <div class="ranking-title"><h2 id="elementListTitle">BACK TO BACK</h2><span>ELEMENTS</span></div>
         <div class="table-wrap">
           <table class="ranking-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>ELEMENT</th>
-                <th>CREATOR</th>
-                <th>POINTS</th>
-                <th>TIER</th>
-                <th>VIDEO</th>
-              </tr>
-            </thead>
+            <thead><tr><th>#</th><th>ELEMENT</th><th>CREATOR</th><th>POINTS</th><th>TIER</th><th>VIDEO</th></tr></thead>
             <tbody id="elementTable"></tbody>
           </table>
         </div>
@@ -222,133 +133,104 @@
     </section>
   </main>
 
-  <!-- AUTH MODAL -->
+  <!-- AUTH -->
   <div id="authModal" class="modal hidden">
     <div class="modal-box">
       <button class="modal-close" data-close="authModal">✕</button>
-      <div class="modal-tag">ACCOUNT</div>
-      <h2 id="authTitle">SIGN IN</h2>
-
+      <div class="modal-tag">ACCOUNT</div><h2 id="authTitle">SIGN IN</h2>
       <form id="authForm">
         <input id="authUsername" type="text" placeholder="Username" autocomplete="username">
         <input id="authEmail" type="email" placeholder="Email" autocomplete="email" required>
         <input id="authPassword" type="password" placeholder="Password" autocomplete="current-password" required>
         <button id="authSubmitBtn" class="primary-btn" type="submit">SIGN IN</button>
       </form>
-
       <p id="authSwitchText">Don't have an account?</p>
       <button id="authSwitchBtn" class="text-btn">CREATE ACCOUNT</button>
       <p id="authMessage" class="form-message"></p>
     </div>
   </div>
 
-  <!-- PROFILE MODAL -->
+  <!-- PROFILE -->
   <div id="profileModal" class="modal hidden">
     <div class="modal-box profile-box">
       <button class="modal-close" data-close="profileModal">✕</button>
-      <div class="modal-tag">PLAYER PROFILE</div>
-      <div id="profileContent"></div>
+      <div class="modal-tag">PLAYER PROFILE</div><div id="profileContent"></div>
     </div>
   </div>
 
-  <!-- EDIT PLAYER MODAL -->
+  <!-- EDIT PLAYER -->
   <div id="editPlayerModal" class="modal hidden">
     <div class="modal-box">
       <button class="modal-close" data-close="editPlayerModal">✕</button>
-      <div class="modal-tag">ADMIN EDIT</div>
-      <h2>EDIT PLAYER</h2>
-
+      <div class="modal-tag">ADMIN EDIT</div><h2>EDIT PLAYER</h2>
       <form id="editPlayerForm">
         <input id="editPlayerId" type="hidden">
         <input id="editPlayerName" type="text" placeholder="Player name" required>
         <input id="editPlayerPoints" type="number" placeholder="Points" required>
         <input id="editPlayerFirst" type="number" placeholder="First" min="0">
         <input id="editPlayerHardest" type="text" placeholder="Hardest">
-
         <label class="skin-upload-label" for="editPlayerSkin">PLAYER SKIN</label>
         <input id="editPlayerSkin" type="file" accept="image/png,image/jpeg,image/webp">
         <img id="editPlayerSkinPreview" class="skin-upload-preview hidden" alt="Player skin preview">
         <p class="skin-upload-note">Choose a new image to replace the current skin. Maximum 5 MB.</p>
-
         <button class="primary-btn" type="submit">SAVE CHANGES</button>
         <button id="deletePlayerBtn" class="danger-btn" type="button">DELETE PLAYER</button>
       </form>
-
       <p id="editPlayerMessage" class="form-message"></p>
     </div>
   </div>
 
-  <!-- SUBMIT RECORD MODAL -->
+  <!-- SUBMIT RECORD -->
   <div id="submitModal" class="modal hidden">
     <div class="modal-box">
       <button class="modal-close" data-close="submitModal">✕</button>
-      <div class="modal-tag">SUBMISSION</div>
-      <h2>SUBMIT A RECORD</h2>
-
+      <div class="modal-tag">SUBMISSION</div><h2>SUBMIT A RECORD</h2>
       <form id="submitRecordForm">
         <input id="submissionElement" type="text" placeholder="Element name" required>
         <input id="submissionVideo" type="url" placeholder="TikTok video URL" required>
         <textarea id="submissionNotes" placeholder="Notes (optional)"></textarea>
         <button class="primary-btn" type="submit">SUBMIT RECORD</button>
       </form>
-
       <p id="submissionMessage" class="form-message"></p>
     </div>
   </div>
 
-  <!-- ADMIN MODAL -->
+  <!-- ADMIN -->
   <div id="adminModal" class="modal hidden">
     <div class="modal-box admin-box">
       <button class="modal-close" data-close="adminModal">✕</button>
-      <div class="modal-tag">CONTROL CENTER</div>
-      <h2>ADMIN PANEL</h2>
+      <div class="modal-tag">CONTROL CENTER</div><h2>ADMIN PANEL</h2>
 
       <section class="admin-section">
         <h3>ADD PLAYER</h3>
-
         <form id="addPlayerForm">
           <input id="adminPlayerName" type="text" placeholder="Player name" required>
           <input id="adminPlayerPoints" type="number" placeholder="Points" required>
           <input id="adminPlayerFirst" type="number" placeholder="First" min="0" value="0">
           <input id="adminPlayerHardest" type="text" placeholder="Hardest">
-
           <label class="skin-upload-label" for="adminPlayerSkin">PLAYER SKIN</label>
           <input id="adminPlayerSkin" type="file" accept="image/png,image/jpeg,image/webp">
           <img id="adminPlayerSkinPreview" class="skin-upload-preview hidden" alt="New player skin preview">
           <p class="skin-upload-note">PNG, JPG or WEBP. Maximum 5 MB.</p>
-
           <button class="primary-btn" type="submit">ADD PLAYER</button>
         </form>
-
         <p id="adminPlayerMessage" class="form-message"></p>
       </section>
 
-      <!-- SWAP RANKS -->
       <section class="admin-section">
         <h3>SWAP PLAYER RANKS</h3>
-
         <form id="swapRanksForm" class="swap-ranks-form">
           <label for="swapPlayerA">FIRST PLAYER</label>
-          <select id="swapPlayerA" required>
-            <option value="">Select first player</option>
-          </select>
-
+          <select id="swapPlayerA" required><option value="">Select first player</option></select>
           <label for="swapPlayerB">SECOND PLAYER</label>
-          <select id="swapPlayerB" required>
-            <option value="">Select second player</option>
-          </select>
-
-          <button id="swapRanksBtn" class="primary-btn" type="submit">
-            SWAP RANKS
-          </button>
+          <select id="swapPlayerB" required><option value="">Select second player</option></select>
+          <button class="primary-btn" type="submit">SWAP RANKS</button>
         </form>
-
         <p id="swapRanksMessage" class="form-message"></p>
       </section>
 
       <section class="admin-section">
         <h3>ADD ELEMENT</h3>
-
         <form id="addElementForm">
           <select id="adminElementList" required>
             <option value="gradusy">Gradusy</option>
@@ -356,34 +238,51 @@
             <option value="front_to_front">Front to Front</option>
             <option value="future_list">Future List</option>
           </select>
-
           <input id="adminElementName" type="text" placeholder="Element name" required>
           <input id="adminElementCreator" type="text" placeholder="Creator" required>
           <input id="adminElementPoints" type="number" placeholder="Points" required>
           <input id="adminElementTier" type="text" placeholder="Tier">
           <input id="adminElementVideo" type="url" placeholder="Video URL">
-
           <button class="primary-btn" type="submit">ADD ELEMENT</button>
         </form>
-
         <p id="adminElementMessage" class="form-message"></p>
+      </section>
+
+      <!-- NEW: SWAP ELEMENTS -->
+      <section class="admin-section">
+        <h3>SWAP ELEMENT POSITIONS</h3>
+        <form id="swapElementsForm" class="swap-elements-form">
+          <label for="swapElementList">LIST</label>
+          <select id="swapElementList" required>
+            <option value="gradusy">GRADUSY</option>
+            <option value="back_to_back">BACK TO BACK</option>
+            <option value="front_to_front">FRONT TO FRONT</option>
+            <option value="future_list">FUTURE LIST</option>
+          </select>
+
+          <label for="swapElementA">FIRST ELEMENT</label>
+          <select id="swapElementA" required><option value="">Select element</option></select>
+
+          <label for="swapElementB">SECOND ELEMENT</label>
+          <select id="swapElementB" required><option value="">Select element</option></select>
+
+          <button class="primary-btn" type="submit">SWAP ELEMENT POSITIONS</button>
+        </form>
+        <p id="swapElementsMessage" class="form-message"></p>
       </section>
 
       <section class="admin-section admin-submissions-section">
         <h3>SUBMISSIONS</h3>
-        <div id="adminSubmissionsList">
-          <p class="empty-state">Loading submissions...</p>
-        </div>
+        <div id="adminSubmissionsList"><p class="empty-state">Loading submissions...</p></div>
       </section>
     </div>
   </div>
 
-  <!-- USER SUBMISSIONS -->
+  <!-- MY SUBMISSIONS -->
   <div id="mySubmissionsModal" class="modal hidden">
     <div class="modal-box">
       <button class="modal-close" data-close="mySubmissionsModal">✕</button>
-      <div class="modal-tag">ACCOUNT</div>
-      <h2>MY SUBMISSIONS</h2>
+      <div class="modal-tag">ACCOUNT</div><h2>MY SUBMISSIONS</h2>
       <div id="mySubmissionsList"></div>
       <button id="logoutBtn" class="danger-btn">LOG OUT</button>
     </div>
@@ -391,11 +290,10 @@
 
   <footer class="footer">
     <div class="logo footer-logo">NOOMI<span>LIST</span></div>
-    <p>GLOBAL NOOMIPLAYER LIST</p>
-    <span>Community ranking database.</span>
+    <p>GLOBAL NOOMIPLAYER LIST</p><span>Community ranking database.</span>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./script.js?v=12"></script>
+  <script src="./script.js?v=13"></script>
 </body>
 </html>
