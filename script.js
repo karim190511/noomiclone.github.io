@@ -1757,6 +1757,7 @@ document.addEventListener("DOMContentLoaded", () => {
     $("elementsTab").click();
     selectElementList(selectedType);
   });
+  
   // ==========================================
   // SUBMISSIONS MODERATION
   // ==========================================
