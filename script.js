@@ -1,7 +1,10 @@
 document.addEventListener("DOMContentLoaded", () => {
   const SUPABASE_URL = "https://tfrzzhswlnmtjsnyomqk.supabase.co";
   const SUPABASE_KEY = "sb_publishable_Xlbgc2KzoELblAov_BOkCA_wacCGPZz";
-  const ADMIN_UID = "b3a0e864-75bb-46c3-bc1b-e2f289be977c";
+  const ADMIN_UID = [ 
+    "b3a0e864-75bb-46c3-bc1b-e2f289be977c",
+    "dfef1a97-7910-4d92-825f-f1432d8a05da"
+    ];
 
   const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   const $ = id => document.getElementById(id);
