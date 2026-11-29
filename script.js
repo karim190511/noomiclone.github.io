@@ -20,6 +20,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let currentUser = null;
   let selectedList = "gradusy";
   let authMode = "signin";
+  let currentProfilePlayer = null;
 
   const listNames = {
     gradusy: "GRADUSY",
@@ -298,6 +299,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     closeModal("mySubmissionsModal");
     closeModal("adminModal");
+    closeModal("profileModal");
+    closeModal("editPlayerModal");
   }
 
   $("logoutBtn").addEventListener("click", logout);
@@ -450,7 +453,9 @@ document.addEventListener("DOMContentLoaded", () => {
               </div>
             </div>
 
-            ${isAdmin() ? `<div class="admin-hint">CLICK TO EDIT / DELETE</div>` : ""}
+            <div class="admin-hint">
+              ${isAdmin() ? "CLICK TO OPEN PROFILE" : "CLICK TO VIEW PROFILE"}
+            </div>
           </div>
         </article>
       `;
@@ -461,11 +466,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const player = players.find(p => String(p.id) === card.dataset.playerId);
         if (!player) return;
 
-        if (isAdmin()) {
-          openEditPlayer(player);
-        } else {
-          openPlayerProfile(player);
-        }
+        openPlayerProfile(player);
       });
     });
   }
@@ -486,12 +487,104 @@ document.addEventListener("DOMContentLoaded", () => {
     }).join("");
   }
 
-  function openPlayerProfile(player) {
-    const rank = playerRank(player);
+  // PLAYER PROFILE / COMPLETIONS
+
+  async function openPlayerProfile(player) {
+    currentProfilePlayer = player;
+    openModal("profileModal");
 
     $("profileContent").innerHTML = `
-      <h2>${escapeHTML(player.name)}</h2>
-      <p class="player-rank">GLOBAL RANK #${rank}</p>
+      <div class="profile-header">
+        <h2>${escapeHTML(player.name)}</h2>
+        <p>GLOBAL RANK #${playerRank(player)}</p>
+      </div>
+      <p class="empty-state">Loading completed elements...</p>
+    `;
+
+    const { data: completions, error } = await supabase
+      .from("noomi_player_completions")
+      .select("*")
+      .eq("player_id", player.id)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      $("profileContent").innerHTML = `
+        <h2>${escapeHTML(player.name)}</h2>
+        <p class="empty-state">Could not load completions: ${escapeHTML(error.message)}</p>
+      `;
+      return;
+    }
+
+    const completionData = completions || [];
+    const elementIds = completionData.map(c => c.element_id);
+
+    let completedElements = [];
+
+    if (elementIds.length) {
+      const { data: matchedElements, error: elementError } = await supabase
+        .from("noomi_elements")
+        .select("*")
+        .in("id", elementIds);
+
+      if (elementError) {
+        $("profileContent").innerHTML = `
+          <h2>${escapeHTML(player.name)}</h2>
+          <p class="empty-state">Could not load element details: ${escapeHTML(elementError.message)}</p>
+        `;
+        return;
+      }
+
+      completedElements = matchedElements || [];
+    }
+
+    const elementMap = new Map(
+      completedElements.map(element => [String(element.id), element])
+    );
+
+    const rank = playerRank(player);
+
+    const completionCards = completionData.map(completion => {
+      const element = elementMap.get(String(completion.element_id));
+
+      if (!element) return "";
+
+      return `
+        <article class="profile-completion">
+          <div class="profile-completion-main">
+            <h3>${escapeHTML(element.name)}</h3>
+
+            <div class="profile-completion-info">
+              <span>${escapeHTML(element.tier || "No tier")}</span>
+              <span>${Number(element.points || 0)} POINTS</span>
+              <span>${escapeHTML(element.list_type || "")}</span>
+            </div>
+
+            ${element.creator
+              ? `<p>Creator: ${escapeHTML(element.creator)}</p>`
+              : ""}
+
+            ${completion.video_url
+              ? `<a href="${escapeHTML(completion.video_url)}" target="_blank" rel="noopener">WATCH COMPLETION</a>`
+              : element.video_url
+                ? `<a href="${escapeHTML(element.video_url)}" target="_blank" rel="noopener">WATCH VIDEO</a>`
+                : `<p>No video available.</p>`}
+          </div>
+
+          ${isAdmin() ? `
+            <button
+              class="danger-btn profile-delete-completion"
+              data-completion-id="${escapeHTML(completion.id)}"
+            >DELETE</button>
+          ` : ""}
+        </article>
+      `;
+    }).join("");
+
+    $("profileContent").innerHTML = `
+      <div class="profile-header">
+        <h2>${escapeHTML(player.name)}</h2>
+        <p>GLOBAL RANK #${rank}</p>
+      </div>
 
       <div class="profile-stats">
         <div class="profile-stat-box">
@@ -510,16 +603,142 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
 
         <div class="profile-stat-box">
-          <label>RANK</label>
-          <strong>#${rank}</strong>
+          <label>COMPLETED</label>
+          <strong>${completionData.length}</strong>
         </div>
       </div>
+
+      <div class="profile-elements-section">
+        <h3>COMPLETED ELEMENTS</h3>
+
+        ${completionData.length
+          ? completionCards
+          : `<p class="empty-state">This player has no recorded completions yet.</p>`}
+      </div>
+
+      ${isAdmin() ? `
+        <div class="profile-admin-actions">
+          <button class="primary-btn" id="profileAddCompletionBtn">
+            ADD COMPLETION
+          </button>
+
+          <button class="secondary-btn" id="profileEditPlayerBtn">
+            EDIT PLAYER
+          </button>
+        </div>
+
+        <div id="profileAddCompletionArea" class="hidden">
+          <form id="profileAddCompletionForm">
+            <label for="profileElementSelect">ELEMENT</label>
+
+            <select id="profileElementSelect" required>
+              <option value="">Select element</option>
+              ${elements.map(element => `
+                <option value="${escapeHTML(element.id)}">
+                  ${escapeHTML(element.name)} — ${escapeHTML(element.tier || "-")} — ${Number(element.points || 0)} pts
+                </option>
+              `).join("")}
+            </select>
+
+            <label for="profileCompletionVideo">VIDEO URL (OPTIONAL)</label>
+            <input
+              type="url"
+              id="profileCompletionVideo"
+              placeholder="https://..."
+            >
+
+            <button class="primary-btn" type="submit">
+              SAVE COMPLETION
+            </button>
+
+            <p id="profileCompletionMessage"></p>
+          </form>
+        </div>
+      ` : ""}
     `;
 
-    openModal("profileModal");
+    // ADD COMPLETION FORM
+
+    if (isAdmin()) {
+      $("profileAddCompletionBtn").addEventListener("click", () => {
+        $("profileAddCompletionArea").classList.toggle("hidden");
+      });
+
+      $("profileEditPlayerBtn").addEventListener("click", () => {
+        openEditPlayer(currentProfilePlayer);
+      });
+
+      $("profileAddCompletionForm").addEventListener("submit", async event => {
+        event.preventDefault();
+
+        if (!isAdmin()) return;
+
+        const elementId = $("profileElementSelect").value;
+        const videoUrl = $("profileCompletionVideo").value.trim();
+
+        if (!elementId) {
+          message("profileCompletionMessage", "Select an element.");
+          return;
+        }
+
+        const alreadyCompleted = completionData.some(c =>
+          String(c.element_id) === String(elementId)
+        );
+
+        if (alreadyCompleted) {
+          message("profileCompletionMessage", "This completion is already recorded.");
+          return;
+        }
+
+        message("profileCompletionMessage", "Saving...");
+
+        const { error: insertError } = await supabase
+          .from("noomi_player_completions")
+          .insert({
+            player_id: player.id,
+            element_id: elementId,
+            video_url: videoUrl || null
+          });
+
+        if (insertError) {
+          message("profileCompletionMessage", insertError.message);
+          return;
+        }
+
+        await openPlayerProfile(player);
+      });
+
+      // DELETE COMPLETION BUTTONS
+
+      document.querySelectorAll(".profile-delete-completion").forEach(button => {
+        button.addEventListener("click", async () => {
+          if (!isAdmin()) return;
+
+          const completionId = button.dataset.completionId;
+
+          if (!confirm("Delete this completion?")) return;
+
+          const { error: deleteError } = await supabase
+            .from("noomi_player_completions")
+            .delete()
+            .eq("id", completionId);
+
+          if (deleteError) {
+            alert(deleteError.message);
+            return;
+          }
+
+          await openPlayerProfile(player);
+        });
+      });
+    }
   }
 
+  // EDIT PLAYER
+
   function openEditPlayer(player) {
+    if (!isAdmin()) return;
+
     $("editPlayerId").value = player.id;
     $("editPlayerName").value = player.name || "";
     $("editPlayerPoints").value = player.points ?? 0;
@@ -558,6 +777,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     closeModal("editPlayerModal");
     await loadData();
+
+    if (currentProfilePlayer) {
+      const updatedPlayer = players.find(p => String(p.id) === String(id));
+      if (updatedPlayer) await openPlayerProfile(updatedPlayer);
+    }
   });
 
   $("deletePlayerBtn").addEventListener("click", async () => {
@@ -581,6 +805,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     closeModal("editPlayerModal");
+    closeModal("profileModal");
+    currentProfilePlayer = null;
     await loadData();
   });
 
