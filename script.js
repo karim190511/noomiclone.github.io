@@ -25,14 +25,10 @@ document.addEventListener("DOMContentLoaded", () => {
   let elements = [];
   let submissions = [];
   let currentUser = null;
-
-  // HTML initially has BACK TO BACK active.
   let selectedList = "back_to_back";
-
   let authMode = "signin";
   let currentProfilePlayer = null;
 
-  // ALL FOUR ELEMENT LISTS
   const listNames = {
     gradusy: "GRADUSY",
     back_to_back: "BACK TO BACK",
@@ -205,24 +201,12 @@ document.addEventListener("DOMContentLoaded", () => {
   setupSkinPreview("editPlayerSkin", "editPlayerSkinPreview");
 
   // ==========================================
-  // GLOBAL PLAYER RANKING
+  // PLAYER RANKING
+  // POINTS: HIGHEST FIRST
   // ==========================================
 
   function sortedPlayers() {
     return [...players].sort((a, b) => {
-      const rankA = Number(a.rank_position);
-      const rankB = Number(b.rank_position);
-
-      const validA = Number.isFinite(rankA) && rankA > 0;
-      const validB = Number.isFinite(rankB) && rankB > 0;
-
-      if (validA && validB && rankA !== rankB) {
-        return rankA - rankB;
-      }
-
-      if (validA && !validB) return -1;
-      if (!validA && validB) return 1;
-
       const pointsA = Number(a.points || 0);
       const pointsB = Number(b.points || 0);
 
@@ -311,10 +295,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       if (playerA === playerB) {
-        message(
-          "swapRanksMessage",
-          "Choose two different players."
-        );
+        message("swapRanksMessage", "Choose two different players.");
         return;
       }
 
@@ -323,7 +304,6 @@ document.addEventListener("DOMContentLoaded", () => {
       );
 
       button.disabled = true;
-
       message("swapRanksMessage", "Swapping positions...");
 
       try {
@@ -346,6 +326,237 @@ document.addEventListener("DOMContentLoaded", () => {
 
       } catch (error) {
         message("swapRanksMessage", error.message);
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+
+  // ==========================================
+  // ELEMENT POSITION SWAP
+  // ==========================================
+
+  function getListElements(type) {
+    return elements
+      .filter(element => element.list_type === type)
+      .sort((a, b) => {
+        const rankA = Number(a.rank_position);
+        const rankB = Number(b.rank_position);
+
+        const validA = Number.isFinite(rankA);
+        const validB = Number.isFinite(rankB);
+
+        if (validA && validB && rankA !== rankB) {
+          return rankA - rankB;
+        }
+
+        if (validA && !validB) return -1;
+        if (!validA && validB) return 1;
+
+        return String(a.name || "").localeCompare(
+          String(b.name || "")
+        );
+      });
+  }
+
+  function renderSwapElementOptions() {
+    const selectA = $("swapElementA");
+    const selectB = $("swapElementB");
+    const listSelect = $("swapElementList");
+
+    if (!selectA || !selectB || !listSelect) return;
+
+    const type = listSelect.value;
+
+    const ordered = getListElements(type);
+
+    const previousA = selectA.value;
+    const previousB = selectB.value;
+
+    const options = ordered.map((element, index) => `
+      <option value="${escapeHTML(element.id)}">
+        #${index + 1} — ${escapeHTML(element.name)}
+      </option>
+    `).join("");
+
+    selectA.innerHTML =
+      '<option value="">Select element</option>' + options;
+
+    selectB.innerHTML =
+      '<option value="">Select element</option>' + options;
+
+    if (ordered.some(e => String(e.id) === previousA)) {
+      selectA.value = previousA;
+    }
+
+    if (ordered.some(e => String(e.id) === previousB)) {
+      selectB.value = previousB;
+    }
+  }
+
+  if ($("swapElementList")) {
+    $("swapElementList").addEventListener("change", () => {
+      renderSwapElementOptions();
+      message("swapElementsMessage", "");
+    });
+  }
+
+  if ($("swapElementsForm")) {
+    $("swapElementsForm").addEventListener("submit", async event => {
+      event.preventDefault();
+
+      if (!isAdmin()) return;
+
+      const type = $("swapElementList").value;
+      const elementAId = $("swapElementA").value;
+      const elementBId = $("swapElementB").value;
+
+      if (!elementAId || !elementBId) {
+        message("swapElementsMessage", "Select two elements.");
+        return;
+      }
+
+      if (elementAId === elementBId) {
+        message(
+          "swapElementsMessage",
+          "Choose two different elements."
+        );
+        return;
+      }
+
+      const ordered = getListElements(type);
+
+      const elementA = ordered.find(
+        e => String(e.id) === String(elementAId)
+      );
+
+      const elementB = ordered.find(
+        e => String(e.id) === String(elementBId)
+      );
+
+      if (!elementA || !elementB) {
+        message(
+          "swapElementsMessage",
+          "Elements could not be found."
+        );
+        return;
+      }
+
+      const button = $("swapElementsForm").querySelector(
+        'button[type="submit"]'
+      );
+
+      button.disabled = true;
+
+      message("swapElementsMessage", "Swapping positions...");
+
+      try {
+        // Normalize existing positions first.
+        // This also protects elements whose rank was previously null.
+
+        const normalized = ordered.map((element, index) => ({
+          id: element.id,
+          rank_position: index + 1
+        }));
+
+        const originalPositionA = ordered.findIndex(
+          e => String(e.id) === String(elementAId)
+        ) + 1;
+
+        const originalPositionB = ordered.findIndex(
+          e => String(e.id) === String(elementBId)
+        ) + 1;
+
+        const updates = normalized.map(item => {
+          if (String(item.id) === String(elementAId)) {
+            return {
+              id: item.id,
+              rank_position: originalPositionB
+            };
+          }
+
+          if (String(item.id) === String(elementBId)) {
+            return {
+              id: item.id,
+              rank_position: originalPositionA
+            };
+          }
+
+          return item;
+        });
+
+        // First place the swapped records at temporary positions.
+        // This avoids a unique-position conflict if one exists.
+
+        const temporaryA = -1;
+        const temporaryB = -2;
+
+        const { error: tempErrorA } = await supabase
+          .from("noomi_elements")
+          .update({ rank_position: temporaryA })
+          .eq("id", elementAId);
+
+        if (tempErrorA) throw tempErrorA;
+
+        const { error: tempErrorB } = await supabase
+          .from("noomi_elements")
+          .update({ rank_position: temporaryB })
+          .eq("id", elementBId);
+
+        if (tempErrorB) throw tempErrorB;
+
+        // Normalize the rest of the elements.
+        // Selected records are skipped.
+
+        for (const item of updates) {
+          if (
+            String(item.id) === String(elementAId) ||
+            String(item.id) === String(elementBId)
+          ) {
+            continue;
+          }
+
+          const { error } = await supabase
+            .from("noomi_elements")
+            .update({ rank_position: item.rank_position })
+            .eq("id", item.id);
+
+          if (error) throw error;
+        }
+
+        // Save swapped positions.
+
+        const { error: finalErrorA } = await supabase
+          .from("noomi_elements")
+          .update({ rank_position: originalPositionB })
+          .eq("id", elementAId);
+
+        if (finalErrorA) throw finalErrorA;
+
+        const { error: finalErrorB } = await supabase
+          .from("noomi_elements")
+          .update({ rank_position: originalPositionA })
+          .eq("id", elementBId);
+
+        if (finalErrorB) throw finalErrorB;
+
+        await loadData();
+
+        renderSwapElementOptions();
+
+        message(
+          "swapElementsMessage",
+          "Element positions successfully swapped!"
+        );
+
+      } catch (error) {
+        message(
+          "swapElementsMessage",
+          "Error: " + error.message
+        );
+
+        await loadData();
+
       } finally {
         button.disabled = false;
       }
@@ -465,7 +676,6 @@ document.addEventListener("DOMContentLoaded", () => {
     selectElementList("gradusy");
   });
 
-  // NEW: FUTURE LIST BUTTON
   $("futureListBtn").addEventListener("click", () => {
     selectElementList("future_list");
   });
@@ -714,6 +924,8 @@ document.addEventListener("DOMContentLoaded", () => {
     elements = elementResult.data || [];
 
     renderSwapPlayerOptions();
+    renderSwapElementOptions();
+
     renderPlayers();
     renderElements();
 
@@ -1134,11 +1346,7 @@ document.addEventListener("DOMContentLoaded", () => {
           const videoUrl = $("profileCompletionVideo").value.trim();
 
           if (!elementId) {
-            message(
-              "profileCompletionMessage",
-              "Select an element."
-            );
-
+            message("profileCompletionMessage", "Select an element.");
             return;
           }
 
@@ -1166,11 +1374,7 @@ document.addEventListener("DOMContentLoaded", () => {
             });
 
           if (insertError) {
-            message(
-              "profileCompletionMessage",
-              insertError.message
-            );
-
+            message("profileCompletionMessage", insertError.message);
             return;
           }
 
@@ -1336,6 +1540,12 @@ document.addEventListener("DOMContentLoaded", () => {
       String(element.name || "").toLowerCase().includes(query)
     );
 
+    if (sort === "points") {
+      data.sort((a, b) =>
+        Number(b.points || 0) - Number(a.points || 0)
+      );
+    }
+
     if (sort === "pointsLow") {
       data.sort((a, b) =>
         Number(a.points || 0) - Number(b.points || 0)
@@ -1348,6 +1558,27 @@ document.addEventListener("DOMContentLoaded", () => {
           String(b.name || "")
         )
       );
+    }
+
+    if (sort === "position") {
+      data.sort((a, b) => {
+        const rankA = Number(a.rank_position);
+        const rankB = Number(b.rank_position);
+
+        const validA = Number.isFinite(rankA);
+        const validB = Number.isFinite(rankB);
+
+        if (validA && validB && rankA !== rankB) {
+          return rankA - rankB;
+        }
+
+        if (validA && !validB) return -1;
+        if (!validA && validB) return 1;
+
+        return String(a.name || "").localeCompare(
+          String(b.name || "")
+        );
+      });
     }
 
     $("elementTable").innerHTML = data.map((element, index) => `
@@ -1383,6 +1614,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!isAdmin()) return;
 
     renderSwapPlayerOptions();
+    renderSwapElementOptions();
 
     openModal("adminModal");
 
@@ -1390,7 +1622,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // ==========================================
-  // ADD PLAYER WITH SKIN AND RANK
+  // ADD PLAYER
   // ==========================================
 
   $("addPlayerForm").addEventListener("submit", async event => {
@@ -1409,18 +1641,11 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    const nextRank = players.length
-      ? Math.max(
-          ...players.map(p => Number(p.rank_position || 0))
-        ) + 1
-      : 1;
-
     const player = {
       name: $("adminPlayerName").value.trim(),
       points: Number($("adminPlayerPoints").value),
       first: Number($("adminPlayerFirst").value || 0),
-      hardest: $("adminPlayerHardest").value.trim(),
-      rank_position: nextRank
+      hardest: $("adminPlayerHardest").value.trim()
     };
 
     message("adminPlayerMessage", "Adding player...");
@@ -1436,10 +1661,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (insertError) throw insertError;
 
       if (skinFile) {
-        message(
-          "adminPlayerMessage",
-          "Uploading player skin..."
-        );
+        message("adminPlayerMessage", "Uploading player skin...");
 
         const skinUrl = await uploadPlayerSkin(
           newPlayer.id,
@@ -1480,7 +1702,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // ==========================================
-  // ADD ELEMENT TO ANY OF THE FOUR LISTS
+  // ADD ELEMENT
   // ==========================================
 
   $("addElementForm").addEventListener("submit", async event => {
@@ -1495,13 +1717,22 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
+    const existing = getListElements(selectedType);
+
+    const nextRank = existing.length
+      ? Math.max(
+          ...existing.map(e => Number(e.rank_position || 0))
+        ) + 1
+      : 1;
+
     const element = {
       name: $("adminElementName").value.trim(),
       list_type: selectedType,
       creator: $("adminElementCreator").value.trim(),
       points: Number($("adminElementPoints").value),
       tier: $("adminElementTier").value.trim(),
-      video_url: $("adminElementVideo").value.trim()
+      video_url: $("adminElementVideo").value.trim(),
+      rank_position: nextRank
     };
 
     message("adminElementMessage", "Adding element...");
@@ -1522,7 +1753,6 @@ document.addEventListener("DOMContentLoaded", () => {
       `${listNames[selectedType]}: element added successfully.`
     );
 
-    // Refresh data and display the list where the element was added.
     await loadData();
 
     $("elementsTab").click();
@@ -1646,7 +1876,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     message("submissionMessage", "");
-
     openModal("submitModal");
   });
 
@@ -1654,11 +1883,7 @@ document.addEventListener("DOMContentLoaded", () => {
     event.preventDefault();
 
     if (!currentUser) {
-      message(
-        "submissionMessage",
-        "Please sign in first."
-      );
-
+      message("submissionMessage", "Please sign in first.");
       return;
     }
 
