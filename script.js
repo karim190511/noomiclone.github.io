@@ -220,7 +220,6 @@ document.addEventListener("DOMContentLoaded", () => {
       if (validA && !validB) return -1;
       if (!validA && validB) return 1;
 
-      // Fallback for players without a saved position
       const pointsA = Number(a.points || 0);
       const pointsB = Number(b.points || 0);
 
@@ -946,9 +945,6 @@ document.addEventListener("DOMContentLoaded", () => {
       String(player.name || "").toLowerCase().includes(query)
     );
 
-    // These options only affect filtered display order.
-    // The actual global rank is always rank_position.
-
     if (sort === "pointsLow") {
       data.sort((a, b) =>
         Number(a.points || 0) - Number(b.points || 0)
@@ -1338,6 +1334,11 @@ document.addEventListener("DOMContentLoaded", () => {
         openEditPlayer(currentProfilePlayer);
       });
 
+      // ==========================================
+      // ADD COMPLETION
+      // AUTOMATICALLY ADD ELEMENT POINTS
+      // ==========================================
+
       $("profileAddCompletionForm").addEventListener(
         "submit",
         async event => {
@@ -1366,24 +1367,96 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
           }
 
-          message("profileCompletionMessage", "Saving...");
+          const element = elements.find(
+            e => String(e.id) === String(elementId)
+          );
 
-          const { error: insertError } = await supabase
-            .from("noomi_player_completions")
-            .insert({
-              player_id: player.id,
-              element_id: elementId,
-              video_url: videoUrl || null
-            });
+          if (!element) {
+            message(
+              "profileCompletionMessage",
+              "Element could not be found."
+            );
 
-          if (insertError) {
-            message("profileCompletionMessage", insertError.message);
             return;
           }
 
-          await openPlayerProfile(player);
+          const earnedPoints = Number(element.points || 0);
+          const oldPoints = Number(player.points || 0);
+          const newPoints = oldPoints + earnedPoints;
+
+          const submitButton = $("profileAddCompletionForm")
+            .querySelector('button[type="submit"]');
+
+          submitButton.disabled = true;
+
+          message(
+            "profileCompletionMessage",
+            "Saving completion and points..."
+          );
+
+          try {
+            // First, insert the completion.
+            const { data: insertedCompletion, error: insertError } =
+              await supabase
+                .from("noomi_player_completions")
+                .insert({
+                  player_id: player.id,
+                  element_id: elementId,
+                  video_url: videoUrl || null
+                })
+                .select()
+                .single();
+
+            if (insertError) throw insertError;
+
+            // Then update player points.
+            const { error: pointsError } = await supabase
+              .from("noomi_players")
+              .update({ points: newPoints })
+              .eq("id", player.id);
+
+            // If updating points fails, try to remove
+            // the newly inserted completion.
+            if (pointsError) {
+              await supabase
+                .from("noomi_player_completions")
+                .delete()
+                .eq("id", insertedCompletion.id);
+
+              throw pointsError;
+            }
+
+            message(
+              "profileCompletionMessage",
+              `Completion added! +${earnedPoints} points.`
+            );
+
+            await loadData();
+
+            const refreshedPlayer = players.find(
+              p => String(p.id) === String(player.id)
+            );
+
+            if (refreshedPlayer) {
+              await openPlayerProfile(refreshedPlayer);
+            }
+
+          } catch (error) {
+            message(
+              "profileCompletionMessage",
+              "Error: " + error.message
+            );
+
+          } finally {
+            submitButton.disabled = false;
+          }
         }
       );
+
+      // ==========================================
+      // DELETE COMPLETION
+      // AUTOMATICALLY REMOVE ELEMENT POINTS
+      // ==========================================
 
       document.querySelectorAll(".profile-delete-completion")
         .forEach(button => {
@@ -1392,19 +1465,94 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const completionId = button.dataset.completionId;
 
-            if (!confirm("Delete this completion?")) return;
+            const completion = completionData.find(
+              c => String(c.id) === String(completionId)
+            );
 
-            const { error: deleteError } = await supabase
-              .from("noomi_player_completions")
-              .delete()
-              .eq("id", completionId);
-
-            if (deleteError) {
-              alert(deleteError.message);
+            if (!completion) {
+              alert("Completion could not be found.");
               return;
             }
 
-            await openPlayerProfile(player);
+            const element = elementMap.get(
+              String(completion.element_id)
+            );
+
+            if (!element) {
+              alert("Associated element could not be found.");
+              return;
+            }
+
+            const earnedPoints = Number(element.points || 0);
+            const oldPoints = Number(player.points || 0);
+            const newPoints = Math.max(0, oldPoints - earnedPoints);
+
+            if (!confirm(
+              `Delete this completion?\n\n` +
+              `Player points: ${oldPoints}\n` +
+              `Points removed: ${earnedPoints}\n` +
+              `New total: ${newPoints}`
+            )) {
+              return;
+            }
+
+            button.disabled = true;
+
+            try {
+              // Delete the completion first.
+              const { error: deleteError } = await supabase
+                .from("noomi_player_completions")
+                .delete()
+                .eq("id", completionId);
+
+              if (deleteError) throw deleteError;
+
+              // Update the player's points.
+              const { error: pointsError } = await supabase
+                .from("noomi_players")
+                .update({ points: newPoints })
+                .eq("id", player.id);
+
+              // If the points update fails, try to restore
+              // the deleted completion.
+              if (pointsError) {
+                await supabase
+                  .from("noomi_player_completions")
+                  .insert({
+                    player_id: completion.player_id,
+                    element_id: completion.element_id,
+                    video_url: completion.video_url || null
+                  });
+
+                throw pointsError;
+              }
+
+              await loadData();
+
+              const refreshedPlayer = players.find(
+                p => String(p.id) === String(player.id)
+              );
+
+              if (refreshedPlayer) {
+                await openPlayerProfile(refreshedPlayer);
+              }
+
+            } catch (error) {
+              alert("Error: " + error.message);
+
+              await loadData();
+
+              const refreshedPlayer = players.find(
+                p => String(p.id) === String(player.id)
+              );
+
+              if (refreshedPlayer) {
+                await openPlayerProfile(refreshedPlayer);
+              }
+
+            } finally {
+              button.disabled = false;
+            }
           });
         });
     }
@@ -1645,7 +1793,6 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    // Calculate the last saved rank position.
     const orderedPlayers = sortedPlayers();
 
     const nextRankPosition = orderedPlayers.length
@@ -1738,7 +1885,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const nextRank = existing.length
       ? Math.max(
-          ...existing.map(e => Number(e.rank_position || 0))
+          ...existing.map(e => Number(e.rank_position || 0)
+          )
         ) + 1
       : 1;
 
