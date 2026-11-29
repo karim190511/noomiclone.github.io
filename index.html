@@ -6,6 +6,45 @@
   <meta name="google-site-verification" content="fLuzzc5SoGCiKedeYbxysxK">
   <title>Global NoomiPlayer List</title>
   <link rel="stylesheet" href="style.css">
+
+  <style>
+    .skin-upload-preview {
+      display: block;
+      width: 150px;
+      height: 150px;
+      object-fit: contain;
+      background: #171717;
+      border-radius: 12px;
+      padding: 10px;
+      margin: 12px 0;
+    }
+
+    .player-skin-image {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .skin-upload-label {
+      display: block;
+      margin-top: 12px;
+      margin-bottom: 7px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .skin-upload-note {
+      font-size: 12px;
+      opacity: .7;
+      margin-top: 6px;
+    }
+
+    .skin-placeholder {
+      width: 100%;
+      height: 100%;
+    }
+  </style>
 </head>
 <body>
 
@@ -48,7 +87,6 @@
 
   <main>
 
-    <!-- HOME -->
     <section id="homePage" class="home-page">
       <section class="home-hero">
         <div class="hero-tag">GLOBAL RANKING</div>
@@ -82,7 +120,6 @@
       </section>
     </section>
 
-    <!-- LIST PAGE -->
     <section id="listPage" class="list-page hidden">
 
       <button id="backHomeBtn" class="back-btn">← HOME</button>
@@ -94,13 +131,11 @@
         </div>
       </div>
 
-      <!-- TABS -->
       <div class="list-tabs">
         <button id="playerTab" class="tab-btn active">PLAYERS</button>
         <button id="elementsTab" class="tab-btn">ELEMENTS</button>
       </div>
 
-      <!-- PLAYER SECTION -->
       <section id="playersSection">
 
         <div class="toolbar">
@@ -145,7 +180,6 @@
 
       </section>
 
-      <!-- ELEMENT SECTION -->
       <section id="elementsSection" class="hidden">
 
         <div class="element-list-selector">
@@ -185,9 +219,7 @@
         </div>
 
       </section>
-
     </section>
-
   </main>
 
   <!-- AUTH MODAL -->
@@ -201,13 +233,11 @@
         <input id="authUsername" type="text" placeholder="Username" autocomplete="username">
         <input id="authEmail" type="email" placeholder="Email" autocomplete="email" required>
         <input id="authPassword" type="password" placeholder="Password" autocomplete="current-password" required>
-
         <button id="authSubmitBtn" class="primary-btn" type="submit">SIGN IN</button>
       </form>
 
       <p id="authSwitchText">Don't have an account?</p>
       <button id="authSwitchBtn" class="text-btn">CREATE ACCOUNT</button>
-
       <p id="authMessage" class="form-message"></p>
     </div>
   </div>
@@ -221,7 +251,7 @@
     </div>
   </div>
 
-  <!-- PLAYER EDIT MODAL -->
+  <!-- EDIT PLAYER MODAL -->
   <div id="editPlayerModal" class="modal hidden">
     <div class="modal-box">
       <button class="modal-close" data-close="editPlayerModal">✕</button>
@@ -234,6 +264,19 @@
         <input id="editPlayerPoints" type="number" placeholder="Points" required>
         <input id="editPlayerFirst" type="number" placeholder="First" min="0">
         <input id="editPlayerHardest" type="text" placeholder="Hardest">
+
+        <label class="skin-upload-label" for="editPlayerSkin">PLAYER SKIN</label>
+        <input
+          id="editPlayerSkin"
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+        >
+        <img
+          id="editPlayerSkinPreview"
+          class="skin-upload-preview hidden"
+          alt="Player skin preview"
+        >
+        <p class="skin-upload-note">Choose a new image to replace the current skin. Maximum 5 MB.</p>
 
         <button class="primary-btn" type="submit">SAVE CHANGES</button>
         <button id="deletePlayerBtn" class="danger-btn" type="button">DELETE PLAYER</button>
@@ -254,7 +297,6 @@
         <input id="submissionElement" type="text" placeholder="Element name" required>
         <input id="submissionVideo" type="url" placeholder="TikTok video URL" required>
         <textarea id="submissionNotes" placeholder="Notes (optional)"></textarea>
-
         <button class="primary-btn" type="submit">SUBMIT RECORD</button>
       </form>
 
@@ -266,11 +308,9 @@
   <div id="adminModal" class="modal hidden">
     <div class="modal-box admin-box">
       <button class="modal-close" data-close="adminModal">✕</button>
-
       <div class="modal-tag">CONTROL CENTER</div>
       <h2>ADMIN PANEL</h2>
 
-      <!-- ADD PLAYER -->
       <section class="admin-section">
         <h3>ADD PLAYER</h3>
 
@@ -280,13 +320,25 @@
           <input id="adminPlayerFirst" type="number" placeholder="First" min="0" value="0">
           <input id="adminPlayerHardest" type="text" placeholder="Hardest">
 
+          <label class="skin-upload-label" for="adminPlayerSkin">PLAYER SKIN</label>
+          <input
+            id="adminPlayerSkin"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+          >
+          <img
+            id="adminPlayerSkinPreview"
+            class="skin-upload-preview hidden"
+            alt="New player skin preview"
+          >
+          <p class="skin-upload-note">PNG, JPG or WEBP. Maximum 5 MB.</p>
+
           <button class="primary-btn" type="submit">ADD PLAYER</button>
         </form>
 
         <p id="adminPlayerMessage" class="form-message"></p>
       </section>
 
-      <!-- ADD ELEMENT -->
       <section class="admin-section">
         <h3>ADD ELEMENT</h3>
 
@@ -309,14 +361,12 @@
         <p id="adminElementMessage" class="form-message"></p>
       </section>
 
-      <!-- SUBMISSIONS -->
       <section class="admin-section admin-submissions-section">
         <h3>SUBMISSIONS</h3>
         <div id="adminSubmissionsList">
           <p class="empty-state">Loading submissions...</p>
         </div>
       </section>
-
     </div>
   </div>
 
@@ -338,6 +388,6 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./script.js?v=9"></script>
+  <script src="./script.js?v=10"></script>
 </body>
 </html>
