@@ -62,6 +62,8 @@ document.addEventListener("DOMContentLoaded", () => {
     return !!currentUser && ADMIN_UIDS.includes(currentUser.id);
   }
 
+  // GLOBAL PLAYER RANKING
+
   function sortedPlayers() {
     return [...players].sort((a, b) =>
       Number(b.points || 0) - Number(a.points || 0)
@@ -165,9 +167,17 @@ document.addEventListener("DOMContentLoaded", () => {
     renderElements();
   });
 
-  $("backToBackBtn").addEventListener("click", () => selectElementList("back_to_back"));
-  $("frontToFrontBtn").addEventListener("click", () => selectElementList("front_to_front"));
-  $("gradusyBtn").addEventListener("click", () => selectElementList("gradusy"));
+  $("backToBackBtn").addEventListener("click", () =>
+    selectElementList("back_to_back")
+  );
+
+  $("frontToFrontBtn").addEventListener("click", () =>
+    selectElementList("front_to_front")
+  );
+
+  $("gradusyBtn").addEventListener("click", () =>
+    selectElementList("gradusy")
+  );
 
   function selectElementList(type) {
     selectedList = type;
@@ -184,6 +194,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     $(map[type]).classList.add("active");
     $("elementListTitle").textContent = listNames[type];
+
     renderElements();
   }
 
@@ -205,15 +216,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function openAuthForm(type) {
     authMode = type;
-    $("authTitle").textContent = type === "signup" ? "CREATE ACCOUNT" : "SIGN IN";
-    $("authSubmitBtn").textContent = type === "signup" ? "CREATE ACCOUNT" : "SIGN IN";
-    $("authPassword").autocomplete = type === "signup" ? "new-password" : "current-password";
+
+    $("authTitle").textContent =
+      type === "signup" ? "CREATE ACCOUNT" : "SIGN IN";
+
+    $("authSubmitBtn").textContent =
+      type === "signup" ? "CREATE ACCOUNT" : "SIGN IN";
+
+    $("authPassword").autocomplete =
+      type === "signup" ? "new-password" : "current-password";
 
     $("authUsername").classList.toggle("hidden", type !== "signup");
     $("authUsername").required = type === "signup";
 
     $("authSwitchText").textContent =
-      type === "signup" ? "Already have an account?" : "Don't have an account?";
+      type === "signup"
+        ? "Already have an account?"
+        : "Don't have an account?";
 
     $("authSwitchBtn").textContent =
       type === "signup" ? "SIGN IN" : "CREATE ACCOUNT";
@@ -236,6 +255,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   $("signInMenuBtn").addEventListener("click", async () => {
     closeMenu();
+
     if (currentUser) {
       await openAccount();
     } else {
@@ -245,6 +265,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   $("signUpMenuBtn").addEventListener("click", async () => {
     closeMenu();
+
     if (currentUser) {
       await logout();
     } else {
@@ -273,7 +294,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (error) throw error;
 
-        message("authMessage", "Account created. Check your email if verification is required.");
+        message(
+          "authMessage",
+          "Account created. Check your email if verification is required."
+        );
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email,
@@ -314,6 +338,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function loadMySubmissions() {
     const container = $("mySubmissionsList");
+
     container.innerHTML = "<p class='empty-state'>Loading...</p>";
 
     const { data, error } = await supabase
@@ -323,12 +348,14 @@ document.addEventListener("DOMContentLoaded", () => {
       .order("created_at", { ascending: false });
 
     if (error) {
-      container.innerHTML = `<p class="empty-state">${escapeHTML(error.message)}</p>`;
+      container.innerHTML =
+        `<p class="empty-state">${escapeHTML(error.message)}</p>`;
       return;
     }
 
     if (!data?.length) {
-      container.innerHTML = "<p class='empty-state'>You have no submissions.</p>";
+      container.innerHTML =
+        "<p class='empty-state'>You have no submissions.</p>";
       return;
     }
 
@@ -337,7 +364,8 @@ document.addEventListener("DOMContentLoaded", () => {
         <strong>${escapeHTML(item.element_name)}</strong>
         <p>Status: ${escapeHTML(item.status || "pending")}</p>
         <p>${escapeHTML(item.notes || "")}</p>
-        <a href="${escapeHTML(item.video_url)}" target="_blank" rel="noopener">OPEN VIDEO</a>
+        <a href="${escapeHTML(item.video_url)}"
+           target="_blank" rel="noopener">OPEN VIDEO</a>
       </div>
     `).join("");
   }
@@ -384,7 +412,9 @@ document.addEventListener("DOMContentLoaded", () => {
     );
 
     if (sort === "pointsLow") {
-      data.sort((a, b) => Number(a.points || 0) - Number(b.points || 0));
+      data.sort((a, b) =>
+        Number(a.points || 0) - Number(b.points || 0)
+      );
     }
 
     if (sort === "name") {
@@ -393,10 +423,19 @@ document.addEventListener("DOMContentLoaded", () => {
       );
     }
 
+    // Global rank is calculated independently of search and sorting.
+    // Cards are only for global ranks 1-10.
+    // Table is only for global ranks 11+.
+
+    const top10 = data.filter(player => playerRank(player) <= 10);
+    const remaining = data.filter(player => playerRank(player) > 10);
+
     renderPodium(data);
-    renderPlayerCards(data);
-    renderPlayerTable(data);
+    renderPlayerCards(top10);
+    renderPlayerTable(remaining);
   }
+
+  // PODIUM
 
   function renderPodium(data) {
     const top = sortedPlayers().slice(0, 3);
@@ -408,17 +447,21 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="podium-card podium-${rank}">
           <div class="podium-rank">TOP ${rank}</div>
           <div class="podium-name">${escapeHTML(player.name)}</div>
-          <div class="podium-points">${Number(player.points || 0)} POINTS</div>
+          <div class="podium-points">
+            ${Number(player.points || 0)} POINTS
+          </div>
         </div>
       `;
     }).join("");
   }
 
+  // TOP 10 PLAYER CARDS
+
   function renderPlayerCards(data) {
     const container = $("playerCards");
 
     if (!data.length) {
-      container.innerHTML = `<p class="empty-state">No players found.</p>`;
+      container.innerHTML = "";
       return;
     }
 
@@ -427,14 +470,22 @@ document.addEventListener("DOMContentLoaded", () => {
       const cls = rankClass(rank);
 
       return `
-        <article class="player-card ${cls}" data-player-id="${escapeHTML(player.id)}">
+        <article
+          class="player-card ${cls}"
+          data-player-id="${escapeHTML(player.id)}"
+        >
           <div class="player-visual">
             <div class="skin-placeholder"></div>
           </div>
 
           <div class="player-details">
-            <div class="player-rank">GLOBAL RANK ${rankLabel(rank)}</div>
-            <div class="player-nickname">${escapeHTML(player.name)}</div>
+            <div class="player-rank">
+              GLOBAL RANK ${rankLabel(rank)}
+            </div>
+
+            <div class="player-nickname">
+              ${escapeHTML(player.name)}
+            </div>
 
             <div class="player-stats">
               <div class="player-stat">
@@ -454,7 +505,9 @@ document.addEventListener("DOMContentLoaded", () => {
             </div>
 
             <div class="admin-hint">
-              ${isAdmin() ? "CLICK TO OPEN PROFILE" : "CLICK TO VIEW PROFILE"}
+              ${isAdmin()
+                ? "CLICK TO OPEN PROFILE"
+                : "CLICK TO VIEW PROFILE"}
             </div>
           </div>
         </article>
@@ -463,28 +516,57 @@ document.addEventListener("DOMContentLoaded", () => {
 
     container.querySelectorAll(".player-card").forEach(card => {
       card.addEventListener("click", () => {
-        const player = players.find(p => String(p.id) === card.dataset.playerId);
-        if (!player) return;
+        const player = players.find(
+          p => String(p.id) === card.dataset.playerId
+        );
 
-        openPlayerProfile(player);
+        if (player) openPlayerProfile(player);
       });
     });
   }
 
+  // PLAYERS 11+ TABLE
+
   function renderPlayerTable(data) {
-    $("playerTable").innerHTML = data.map(player => {
+    const table = $("playerTable");
+
+    if (!data.length) {
+      table.innerHTML = "";
+      return;
+    }
+
+    table.innerHTML = data.map(player => {
       const rank = playerRank(player);
 
       return `
         <tr>
           <td class="rank-cell">${rank}</td>
-          <td class="name-cell">${escapeHTML(player.name)}</td>
+
+          <td class="name-cell">
+            <span
+              class="table-player-link"
+              data-player-id="${escapeHTML(player.id)}"
+            >
+              ${escapeHTML(player.name)}
+            </span>
+          </td>
+
           <td>${Number(player.points || 0)}</td>
           <td>${Number(player.first || 0)}</td>
           <td>${escapeHTML(player.hardest || "-")}</td>
         </tr>
       `;
     }).join("");
+
+    table.querySelectorAll(".table-player-link").forEach(link => {
+      link.addEventListener("click", () => {
+        const player = players.find(
+          p => String(p.id) === link.dataset.playerId
+        );
+
+        if (player) openPlayerProfile(player);
+      });
+    });
   }
 
   // PLAYER PROFILE / COMPLETIONS
@@ -498,6 +580,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <h2>${escapeHTML(player.name)}</h2>
         <p>GLOBAL RANK #${playerRank(player)}</p>
       </div>
+
       <p class="empty-state">Loading completed elements...</p>
     `;
 
@@ -510,7 +593,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (error) {
       $("profileContent").innerHTML = `
         <h2>${escapeHTML(player.name)}</h2>
-        <p class="empty-state">Could not load completions: ${escapeHTML(error.message)}</p>
+        <p class="empty-state">
+          Could not load completions: ${escapeHTML(error.message)}
+        </p>
       `;
       return;
     }
@@ -529,7 +614,10 @@ document.addEventListener("DOMContentLoaded", () => {
       if (elementError) {
         $("profileContent").innerHTML = `
           <h2>${escapeHTML(player.name)}</h2>
-          <p class="empty-state">Could not load element details: ${escapeHTML(elementError.message)}</p>
+          <p class="empty-state">
+            Could not load element details:
+            ${escapeHTML(elementError.message)}
+          </p>
         `;
         return;
       }
@@ -538,7 +626,10 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const elementMap = new Map(
-      completedElements.map(element => [String(element.id), element])
+      completedElements.map(element => [
+        String(element.id),
+        element
+      ])
     );
 
     const rank = playerRank(player);
@@ -564,9 +655,15 @@ document.addEventListener("DOMContentLoaded", () => {
               : ""}
 
             ${completion.video_url
-              ? `<a href="${escapeHTML(completion.video_url)}" target="_blank" rel="noopener">WATCH COMPLETION</a>`
+              ? `<a href="${escapeHTML(completion.video_url)}"
+                   target="_blank" rel="noopener">
+                   WATCH COMPLETION
+                 </a>`
               : element.video_url
-                ? `<a href="${escapeHTML(element.video_url)}" target="_blank" rel="noopener">WATCH VIDEO</a>`
+                ? `<a href="${escapeHTML(element.video_url)}"
+                     target="_blank" rel="noopener">
+                     WATCH VIDEO
+                   </a>`
                 : `<p>No video available.</p>`}
           </div>
 
@@ -613,7 +710,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
         ${completionData.length
           ? completionCards
-          : `<p class="empty-state">This player has no recorded completions yet.</p>`}
+          : `<p class="empty-state">
+               This player has no recorded completions yet.
+             </p>`}
       </div>
 
       ${isAdmin() ? `
@@ -633,14 +732,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
             <select id="profileElementSelect" required>
               <option value="">Select element</option>
+
               ${elements.map(element => `
                 <option value="${escapeHTML(element.id)}">
-                  ${escapeHTML(element.name)} — ${escapeHTML(element.tier || "-")} — ${Number(element.points || 0)} pts
+                  ${escapeHTML(element.name)}
+                  — ${escapeHTML(element.tier || "-")}
+                  — ${Number(element.points || 0)} pts
                 </option>
               `).join("")}
             </select>
 
-            <label for="profileCompletionVideo">VIDEO URL (OPTIONAL)</label>
+            <label for="profileCompletionVideo">
+              VIDEO URL (OPTIONAL)
+            </label>
+
             <input
               type="url"
               id="profileCompletionVideo"
@@ -657,7 +762,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ` : ""}
     `;
 
-    // ADD COMPLETION FORM
+    // ADD COMPLETION
 
     if (isAdmin()) {
       $("profileAddCompletionBtn").addEventListener("click", () => {
@@ -668,69 +773,82 @@ document.addEventListener("DOMContentLoaded", () => {
         openEditPlayer(currentProfilePlayer);
       });
 
-      $("profileAddCompletionForm").addEventListener("submit", async event => {
-        event.preventDefault();
+      $("profileAddCompletionForm").addEventListener(
+        "submit",
+        async event => {
+          event.preventDefault();
 
-        if (!isAdmin()) return;
-
-        const elementId = $("profileElementSelect").value;
-        const videoUrl = $("profileCompletionVideo").value.trim();
-
-        if (!elementId) {
-          message("profileCompletionMessage", "Select an element.");
-          return;
-        }
-
-        const alreadyCompleted = completionData.some(c =>
-          String(c.element_id) === String(elementId)
-        );
-
-        if (alreadyCompleted) {
-          message("profileCompletionMessage", "This completion is already recorded.");
-          return;
-        }
-
-        message("profileCompletionMessage", "Saving...");
-
-        const { error: insertError } = await supabase
-          .from("noomi_player_completions")
-          .insert({
-            player_id: player.id,
-            element_id: elementId,
-            video_url: videoUrl || null
-          });
-
-        if (insertError) {
-          message("profileCompletionMessage", insertError.message);
-          return;
-        }
-
-        await openPlayerProfile(player);
-      });
-
-      // DELETE COMPLETION BUTTONS
-
-      document.querySelectorAll(".profile-delete-completion").forEach(button => {
-        button.addEventListener("click", async () => {
           if (!isAdmin()) return;
 
-          const completionId = button.dataset.completionId;
+          const elementId = $("profileElementSelect").value;
+          const videoUrl = $("profileCompletionVideo").value.trim();
 
-          if (!confirm("Delete this completion?")) return;
+          if (!elementId) {
+            message(
+              "profileCompletionMessage",
+              "Select an element."
+            );
+            return;
+          }
 
-          const { error: deleteError } = await supabase
+          const alreadyCompleted = completionData.some(c =>
+            String(c.element_id) === String(elementId)
+          );
+
+          if (alreadyCompleted) {
+            message(
+              "profileCompletionMessage",
+              "This completion is already recorded."
+            );
+            return;
+          }
+
+          message("profileCompletionMessage", "Saving...");
+
+          const { error: insertError } = await supabase
             .from("noomi_player_completions")
-            .delete()
-            .eq("id", completionId);
+            .insert({
+              player_id: player.id,
+              element_id: elementId,
+              video_url: videoUrl || null
+            });
 
-          if (deleteError) {
-            alert(deleteError.message);
+          if (insertError) {
+            message(
+              "profileCompletionMessage",
+              insertError.message
+            );
             return;
           }
 
           await openPlayerProfile(player);
+        }
+      );
+
+      // DELETE COMPLETIONS
+
+      document.querySelectorAll(".profile-delete-completion")
+        .forEach(button => {
+          button.addEventListener("click", async () => {
+            if (!isAdmin()) return;
+
+            const completionId = button.dataset.completionId;
+
+            if (!confirm("Delete this completion?")) return;
+
+            const { error: deleteError } = await supabase
+              .from("noomi_player_completions")
+              .delete()
+              .eq("id", completionId);
+
+            if (deleteError) {
+              alert(deleteError.message);
+              return;
+            }
+
+            await openPlayerProfile(player);
+          });
         });
-      });
     }
   }
 
@@ -776,11 +894,17 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     closeModal("editPlayerModal");
+
     await loadData();
 
     if (currentProfilePlayer) {
-      const updatedPlayer = players.find(p => String(p.id) === String(id));
-      if (updatedPlayer) await openPlayerProfile(updatedPlayer);
+      const updatedPlayer = players.find(
+        p => String(p.id) === String(id)
+      );
+
+      if (updatedPlayer) {
+        await openPlayerProfile(updatedPlayer);
+      }
     }
   });
 
@@ -806,9 +930,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
     closeModal("editPlayerModal");
     closeModal("profileModal");
+
     currentProfilePlayer = null;
+
     await loadData();
   });
+
+  // PLAYER SEARCH AND SORT
 
   $("search").addEventListener("input", renderPlayers);
   $("sort").addEventListener("change", renderPlayers);
@@ -825,7 +953,9 @@ document.addEventListener("DOMContentLoaded", () => {
     );
 
     if (sort === "pointsLow") {
-      data.sort((a, b) => Number(a.points || 0) - Number(b.points || 0));
+      data.sort((a, b) =>
+        Number(a.points || 0) - Number(b.points || 0)
+      );
     }
 
     if (sort === "name") {
@@ -843,7 +973,8 @@ document.addEventListener("DOMContentLoaded", () => {
         <td>${escapeHTML(element.tier || "-")}</td>
         <td>
           ${element.video_url
-            ? `<a href="${escapeHTML(element.video_url)}" target="_blank" rel="noopener">VIDEO</a>`
+            ? `<a href="${escapeHTML(element.video_url)}"
+                 target="_blank" rel="noopener">VIDEO</a>`
             : "-"}
         </td>
       </tr>
@@ -862,9 +993,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   $("adminPanelBtn").addEventListener("click", async () => {
     if (!isAdmin()) return;
+
     openModal("adminModal");
     await loadAdminSubmissions();
   });
+
+  // ADD PLAYER
 
   $("addPlayerForm").addEventListener("submit", async event => {
     event.preventDefault();
@@ -890,9 +1024,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     $("addPlayerForm").reset();
+
     message("adminPlayerMessage", "Player added successfully.");
+
     await loadData();
   });
+
+  // ADD ELEMENT
 
   $("addElementForm").addEventListener("submit", async event => {
     event.preventDefault();
@@ -920,7 +1058,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     $("addElementForm").reset();
+
     message("adminElementMessage", "Element added successfully.");
+
     await loadData();
   });
 
@@ -930,7 +1070,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!isAdmin()) return;
 
     const container = $("adminSubmissionsList");
-    container.innerHTML = `<p class="empty-state">Loading...</p>`;
+
+    container.innerHTML =
+      `<p class="empty-state">Loading...</p>`;
 
     const { data, error } = await supabase
       .from("noomi_submissions")
@@ -950,7 +1092,8 @@ document.addEventListener("DOMContentLoaded", () => {
     );
 
     if (!pending.length) {
-      container.innerHTML = `<p class="empty-state">No pending submissions.</p>`;
+      container.innerHTML =
+        `<p class="empty-state">No pending submissions.</p>`;
       return;
     }
 
@@ -958,7 +1101,11 @@ document.addEventListener("DOMContentLoaded", () => {
       <article class="admin-submission">
         <strong>${escapeHTML(submission.element_name)}</strong>
 
-        <p>Submitted by: ${escapeHTML(submission.username || submission.user_id || "Unknown")}</p>
+        <p>
+          Submitted by:
+          ${escapeHTML(submission.username || submission.user_id || "Unknown")}
+        </p>
+
         <p>${escapeHTML(submission.notes || "")}</p>
 
         <a href="${escapeHTML(submission.video_url)}"
@@ -966,25 +1113,31 @@ document.addEventListener("DOMContentLoaded", () => {
 
         <div class="submission-actions">
           <button class="primary-btn accept-submission"
-            data-id="${escapeHTML(submission.id)}">ACCEPT</button>
+            data-id="${escapeHTML(submission.id)}">
+            ACCEPT
+          </button>
 
           <button class="danger-btn reject-submission"
-            data-id="${escapeHTML(submission.id)}">REJECT</button>
+            data-id="${escapeHTML(submission.id)}">
+            REJECT
+          </button>
         </div>
       </article>
     `).join("");
 
-    container.querySelectorAll(".accept-submission").forEach(button => {
-      button.addEventListener("click", () =>
-        moderateSubmission(button.dataset.id, "accepted")
-      );
-    });
+    container.querySelectorAll(".accept-submission")
+      .forEach(button => {
+        button.addEventListener("click", () =>
+          moderateSubmission(button.dataset.id, "accepted")
+        );
+      });
 
-    container.querySelectorAll(".reject-submission").forEach(button => {
-      button.addEventListener("click", () =>
-        moderateSubmission(button.dataset.id, "rejected")
-      );
-    });
+    container.querySelectorAll(".reject-submission")
+      .forEach(button => {
+        button.addEventListener("click", () =>
+          moderateSubmission(button.dataset.id, "rejected")
+        );
+      });
   }
 
   async function moderateSubmission(id, status) {
@@ -1053,7 +1206,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     $("submitRecordForm").reset();
-    message("submissionMessage", "Submitted successfully! Awaiting moderation.");
+
+    message(
+      "submissionMessage",
+      "Submitted successfully! Awaiting moderation."
+    );
   });
 
   // MODAL CLOSE
@@ -1076,6 +1233,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function init() {
     const { data } = await supabase.auth.getSession();
+
     currentUser = data.session?.user || null;
 
     updateAccountUI();
