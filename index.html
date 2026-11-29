@@ -1,287 +1,343 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta name="google-site-verification" content="fLuzzc5SoGCiKedeYbxysxKRC_J0zDYLh3Axg9L6_4w" />
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="google-site-verification" content="fLuzzc5SoGCiKedeYbxysxK">
   <title>Global NoomiPlayer List</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<header class="topbar">
-  <button class="menu-btn" id="menuBtn" aria-label="Open menu">
-    <span></span><span></span><span></span>
-  </button>
+  <header class="topbar">
+    <button id="menuBtn" class="menu-btn" aria-label="Menu">☰</button>
+    <div class="logo" id="logo">NOOMI<span>LIST</span></div>
+    <button id="adminPanelBtn" class="admin-btn hidden">ADMIN</button>
+    <button id="accountBtn" class="account-btn">ACCOUNT</button>
+  </header>
 
-  <div class="logo">
-    <span class="logo-icon">N</span>
-    <span>GLOBAL NOOMIPLAYER LIST</span>
-  </div>
+  <div id="overlay" class="overlay"></div>
 
-  <div class="header-actions">
-    <button id="adminPanelBtn" class="admin-panel-btn hidden">
-      Admin Panel
-    </button>
-    <button class="account-btn" id="accountBtn">Sign in</button>
-  </div>
-</header>
-
-<main id="homePage" class="home-page">
-  <section class="home-hero">
-    <div class="hero-label">COMMUNITY RANKING</div>
-    <h1>GLOBAL<br><span>NOOMIPLAYER LIST</span></h1>
-    <p>
-      Explore the rankings and discover the players
-      and elements of the NoomiPlayer community.
-    </p>
-
-    <div class="home-buttons">
-      <button id="exploreBtn" class="primary-btn">Explore the list</button>
-      <button id="submitRecordBtn" class="secondary-btn">Submit a record</button>
-    </div>
-  </section>
-
-  <section class="home-info">
-    <div class="info-card">
-      <span class="info-label">LIST</span>
-      <h2>Player & Elements</h2>
-      <p>Explore rankings and community achievements.</p>
+  <aside id="sideMenu" class="side-menu">
+    <div class="menu-header">
+      <span>MENU</span>
+      <button id="closeMenuBtn">✕</button>
     </div>
 
-    <div class="info-card">
-      <span class="info-label">COMMUNITY</span>
-      <h2>Global NoomiPlayer</h2>
-      <p>An independent community ranking project.</p>
-    </div>
-  </section>
-</main>
+    <button id="homeMenuBtn" class="menu-item">Home</button>
 
-<main id="listPage" class="list-page hidden">
-  <div class="list-page-header">
-    <button id="backHomeBtn" class="back-btn">← Home</button>
-    <div class="eyebrow">GLOBAL RANKINGS</div>
-    <h1 id="listPageTitle">Player Ranking</h1>
-  </div>
-
-  <div class="list-tabs">
-    <button id="playerTab" class="list-tab active">Player Ranking</button>
-
-    <div class="elements-dropdown-wrapper">
-      <button id="elementsTab" class="list-tab elements-dropdown-btn">
-        Elements Ranking <span id="elementsArrow">⌄</span>
-      </button>
-
-      <div id="elementsSubmenu" class="elements-submenu hidden">
-        <button id="backToBackBtn">Back to Back List</button>
-        <button id="frontToFrontBtn">Front to Front List</button>
-        <button id="gradusyBtn">Градусы List</button>
+    <div class="menu-group">
+      <button id="listsMenuBtn" class="menu-item">Lists ▾</button>
+      <div id="listsSubmenu" class="submenu hidden">
+        <button id="playersMenuBtn">Players</button>
+        <button id="elementsMenuBtn">Elements</button>
       </div>
     </div>
-  </div>
 
-  <section id="playersSection">
-    <div class="section-heading">
-      <h2>Leaderboard</h2>
-      <div id="playerTotal"></div>
+    <div class="menu-group">
+      <button id="languageMenuBtn" class="menu-item">Language ▾</button>
+      <div id="languageSubmenu" class="submenu hidden">
+        <button data-lang="en">English</button>
+        <button data-lang="ru">Русский</button>
+      </div>
     </div>
 
-    <div class="toolbar">
-      <input id="search" type="search" placeholder="Search player..." autocomplete="off">
-      <select id="sort">
-        <option value="points">Highest points</option>
-        <option value="name">Alphabetical</option>
-      </select>
-    </div>
+    <button id="signInMenuBtn" class="menu-item">Sign in</button>
+    <button id="signUpMenuBtn" class="menu-item">Sign up</button>
+  </aside>
 
-    <section id="podium"></section>
+  <main>
 
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>PLAYER</th>
-            <th>POINTS</th>
-            <th>HARDEST</th>
-            <th>RECORDS</th>
-          </tr>
-        </thead>
-        <tbody id="playerTable"></tbody>
-      </table>
-    </div>
+    <!-- HOME -->
+    <section id="homePage" class="home-page">
+      <section class="home-hero">
+        <div class="hero-tag">GLOBAL RANKING</div>
+        <h1>NOOMI<span>PLAYER LIST</span></h1>
+        <p>Global Minecraft NoomiPlayer rankings.</p>
 
-    <section class="records-section">
-      <h2>Recent Records</h2>
-      <div id="recordsList"></div>
-    </section>
-  </section>
-
-  <section id="elementsSection" class="hidden">
-    <div class="section-heading">
-      <h2 id="elementsHeading">Elements Ranking</h2>
-    </div>
-
-    <div class="toolbar">
-      <input id="elementSearch" type="search" placeholder="Search element..." autocomplete="off">
-      <select id="elementSort">
-        <option value="rank">Ranking</option>
-        <option value="name">Alphabetical</option>
-      </select>
-    </div>
-
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>ELEMENT</th>
-            <th>CREATOR</th>
-            <th>POINTS</th>
-            <th>TIER</th>
-          </tr>
-        </thead>
-        <tbody id="elementTable"></tbody>
-      </table>
-    </div>
-  </section>
-</main>
-
-<!-- SIDE MENU -->
-<div id="menuOverlay" class="menu-overlay hidden"></div>
-
-<aside id="sideMenu" class="side-menu">
-  <div class="menu-header">
-    <div class="menu-logo">
-      <span class="logo-icon">N</span>
-      <span>GLOBAL NOOMIPLAYER LIST</span>
-    </div>
-    <button id="closeMenuBtn" class="close-menu">&times;</button>
-  </div>
-
-  <div class="menu-item menu-dropdown" id="listsToggle">
-    <span>☷ &nbsp; Lists</span><span class="arrow">⌄</span>
-  </div>
-
-  <div id="listsSubmenu" class="submenu hidden">
-    <button id="menuPlayersBtn">Player Ranking</button>
-    <button id="menuElementsBtn">Elements Ranking</button>
-  </div>
-
-  <div class="menu-item menu-dropdown" id="languagesToggle">
-    <span>文 &nbsp; Languages</span><span class="arrow">⌄</span>
-  </div>
-
-  <div id="languagesSubmenu" class="submenu hidden">
-    <button id="englishBtn">English</button>
-    <button id="russianBtn">Русский</button>
-  </div>
-
-  <div class="menu-account">
-    <button id="signInBtn" class="sign-in-btn">Sign in</button>
-    <button id="signUpBtn" class="sign-up-btn">Sign up</button>
-  </div>
-</aside>
-
-<!-- AUTH MODAL -->
-<div id="authModal" class="modal hidden">
-  <div class="modal-content">
-    <button id="closeAuthBtn" class="close-btn">&times;</button>
-    <div id="authContent"></div>
-  </div>
-</div>
-
-<!-- PLAYER PROFILE MODAL -->
-<div id="profileModal" class="modal hidden">
-  <div class="modal-content">
-    <button id="closeProfileBtn" class="close-btn">&times;</button>
-    <div id="profileContent"></div>
-  </div>
-</div>
-
-<!-- ADMIN PANEL -->
-<div id="adminModal" class="modal hidden">
-  <div class="modal-content admin-modal-content">
-    <button id="closeAdminBtn" class="close-btn">&times;</button>
-
-    <div class="admin-panel">
-      <div class="eyebrow">ADMINISTRATION</div>
-      <h2>Admin Panel</h2>
-      <p>Manage Global NoomiPlayer List.</p>
-
-      <section class="admin-section">
-        <h3>Add Player</h3>
-
-        <form id="adminPlayerForm">
-          <label for="adminPlayerName">Player nickname</label>
-          <input id="adminPlayerName" type="text" maxlength="40" required>
-
-          <label for="adminPlayerPoints">Points</label>
-          <input id="adminPlayerPoints" type="number" min="0" required>
-
-          <input
-  id="adminPlayerHardest"
-  type="text"
-  inputmode="text"
-  autocomplete="off"
-  placeholder="Enter hardest"
->
-
-          <button type="submit">Add Player</button>
-          <p id="adminPlayerMessage"></p>
-        </form>
+        <div class="hero-buttons">
+          <button id="exploreBtn" class="primary-btn">EXPLORE RANKING</button>
+          <button id="submitRecordBtn" class="secondary-btn">SUBMIT A RECORD</button>
+        </div>
       </section>
 
-      <section class="admin-section">
-        <h3>Add Element</h3>
+      <section class="home-info">
+        <div class="info-card">
+          <span class="info-number">01</span>
+          <h3>PLAYER RANKING</h3>
+          <p>Players ranked by their points and achievements.</p>
+        </div>
 
-        <form id="adminElementForm">
-          <label for="adminElementList">Choose list</label>
+        <div class="info-card">
+          <span class="info-number">02</span>
+          <h3>ELEMENTS</h3>
+          <p>Explore the element lists and their creators.</p>
+        </div>
+
+        <div class="info-card">
+          <span class="info-number">03</span>
+          <h3>SUBMISSIONS</h3>
+          <p>Submit your records for review.</p>
+        </div>
+      </section>
+    </section>
+
+    <!-- LIST PAGE -->
+    <section id="listPage" class="list-page hidden">
+
+      <button id="backHomeBtn" class="back-btn">← HOME</button>
+
+      <div class="list-heading">
+        <div>
+          <div class="hero-tag">GLOBAL DATABASE</div>
+          <h1 id="listTitle">PLAYER RANKING</h1>
+        </div>
+      </div>
+
+      <!-- TABS -->
+      <div class="list-tabs">
+        <button id="playerTab" class="tab-btn active">PLAYERS</button>
+        <button id="elementsTab" class="tab-btn">ELEMENTS</button>
+      </div>
+
+      <!-- PLAYER SECTION -->
+      <section id="playersSection">
+
+        <div class="toolbar">
+          <input id="search" type="search" placeholder="Search player...">
+          <select id="sort">
+            <option value="points">Points: highest</option>
+            <option value="pointsLow">Points: lowest</option>
+            <option value="name">Name: A-Z</option>
+          </select>
+        </div>
+
+        <div id="podium" class="podium"></div>
+
+        <div class="ranking-title">
+          <h2>PLAYER RANKING</h2>
+          <span>GLOBAL</span>
+        </div>
+
+        <div id="playerCards" class="player-cards"></div>
+
+        <div class="table-wrap">
+          <table class="ranking-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>PLAYER</th>
+                <th>POINTS</th>
+                <th>FIRST</th>
+                <th>HARDEST</th>
+              </tr>
+            </thead>
+            <tbody id="playerTable"></tbody>
+          </table>
+        </div>
+
+        <section class="records-section">
+          <h2>RECENT RECORDS</h2>
+          <div id="recordsList" class="records-list">
+            <p class="empty-state">No records available.</p>
+          </div>
+        </section>
+
+      </section>
+
+      <!-- ELEMENT SECTION -->
+      <section id="elementsSection" class="hidden">
+
+        <div class="element-list-selector">
+          <button id="backToBackBtn" class="element-list-btn active">BACK TO BACK</button>
+          <button id="frontToFrontBtn" class="element-list-btn">FRONT TO FRONT</button>
+          <button id="gradusyBtn" class="element-list-btn">GRADUSY</button>
+        </div>
+
+        <div class="toolbar">
+          <input id="elementSearch" type="search" placeholder="Search element...">
+          <select id="elementSort">
+            <option value="points">Points: highest</option>
+            <option value="pointsLow">Points: lowest</option>
+            <option value="name">Name: A-Z</option>
+          </select>
+        </div>
+
+        <div class="ranking-title">
+          <h2 id="elementListTitle">GRADUSY</h2>
+          <span>ELEMENTS</span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="ranking-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>ELEMENT</th>
+                <th>CREATOR</th>
+                <th>POINTS</th>
+                <th>TIER</th>
+                <th>VIDEO</th>
+              </tr>
+            </thead>
+            <tbody id="elementTable"></tbody>
+          </table>
+        </div>
+
+      </section>
+
+    </section>
+
+  </main>
+
+  <!-- AUTH MODAL -->
+  <div id="authModal" class="modal hidden">
+    <div class="modal-box">
+      <button class="modal-close" data-close="authModal">✕</button>
+      <div class="modal-tag">ACCOUNT</div>
+      <h2 id="authTitle">SIGN IN</h2>
+
+      <form id="authForm">
+        <input id="authUsername" type="text" placeholder="Username" autocomplete="username">
+        <input id="authEmail" type="email" placeholder="Email" autocomplete="email" required>
+        <input id="authPassword" type="password" placeholder="Password" autocomplete="current-password" required>
+
+        <button id="authSubmitBtn" class="primary-btn" type="submit">SIGN IN</button>
+      </form>
+
+      <p id="authSwitchText">Don't have an account?</p>
+      <button id="authSwitchBtn" class="text-btn">CREATE ACCOUNT</button>
+
+      <p id="authMessage" class="form-message"></p>
+    </div>
+  </div>
+
+  <!-- PROFILE MODAL -->
+  <div id="profileModal" class="modal hidden">
+    <div class="modal-box profile-box">
+      <button class="modal-close" data-close="profileModal">✕</button>
+      <div class="modal-tag">PLAYER PROFILE</div>
+      <div id="profileContent"></div>
+    </div>
+  </div>
+
+  <!-- PLAYER EDIT MODAL -->
+  <div id="editPlayerModal" class="modal hidden">
+    <div class="modal-box">
+      <button class="modal-close" data-close="editPlayerModal">✕</button>
+      <div class="modal-tag">ADMIN EDIT</div>
+      <h2>EDIT PLAYER</h2>
+
+      <form id="editPlayerForm">
+        <input id="editPlayerId" type="hidden">
+        <input id="editPlayerName" type="text" placeholder="Player name" required>
+        <input id="editPlayerPoints" type="number" placeholder="Points" required>
+        <input id="editPlayerFirst" type="number" placeholder="First" min="0">
+        <input id="editPlayerHardest" type="text" placeholder="Hardest">
+
+        <button class="primary-btn" type="submit">SAVE CHANGES</button>
+        <button id="deletePlayerBtn" class="danger-btn" type="button">DELETE PLAYER</button>
+      </form>
+
+      <p id="editPlayerMessage" class="form-message"></p>
+    </div>
+  </div>
+
+  <!-- SUBMIT RECORD MODAL -->
+  <div id="submitModal" class="modal hidden">
+    <div class="modal-box">
+      <button class="modal-close" data-close="submitModal">✕</button>
+      <div class="modal-tag">SUBMISSION</div>
+      <h2>SUBMIT A RECORD</h2>
+
+      <form id="submitRecordForm">
+        <input id="submissionElement" type="text" placeholder="Element name" required>
+        <input id="submissionVideo" type="url" placeholder="TikTok video URL" required>
+        <textarea id="submissionNotes" placeholder="Notes (optional)"></textarea>
+
+        <button class="primary-btn" type="submit">SUBMIT RECORD</button>
+      </form>
+
+      <p id="submissionMessage" class="form-message"></p>
+    </div>
+  </div>
+
+  <!-- ADMIN MODAL -->
+  <div id="adminModal" class="modal hidden">
+    <div class="modal-box admin-box">
+      <button class="modal-close" data-close="adminModal">✕</button>
+
+      <div class="modal-tag">CONTROL CENTER</div>
+      <h2>ADMIN PANEL</h2>
+
+      <!-- ADD PLAYER -->
+      <section class="admin-section">
+        <h3>ADD PLAYER</h3>
+
+        <form id="addPlayerForm">
+          <input id="adminPlayerName" type="text" placeholder="Player name" required>
+          <input id="adminPlayerPoints" type="number" placeholder="Points" required>
+          <input id="adminPlayerFirst" type="number" placeholder="First" min="0" value="0">
+          <input id="adminPlayerHardest" type="text" placeholder="Hardest">
+
+          <button class="primary-btn" type="submit">ADD PLAYER</button>
+        </form>
+
+        <p id="adminPlayerMessage" class="form-message"></p>
+      </section>
+
+      <!-- ADD ELEMENT -->
+      <section class="admin-section">
+        <h3>ADD ELEMENT</h3>
+
+        <form id="addElementForm">
           <select id="adminElementList" required>
-            <option value="gradusy">Градусы List</option>
-            <option value="back_to_back">Back to Back List</option>
-            <option value="front_to_front">Front to Front List</option>
+            <option value="gradusy">Gradusy</option>
+            <option value="back_to_back">Back to Back</option>
+            <option value="front_to_front">Front to Front</option>
           </select>
 
-          <label for="adminElementName">Element name</label>
-          <input id="adminElementName" type="text" maxlength="80" required>
+          <input id="adminElementName" type="text" placeholder="Element name" required>
+          <input id="adminElementCreator" type="text" placeholder="Creator" required>
+          <input id="adminElementPoints" type="number" placeholder="Points" required>
+          <input id="adminElementTier" type="text" placeholder="Tier">
+          <input id="adminElementVideo" type="url" placeholder="Video URL">
 
-          <label for="adminElementCreator">Creator</label>
-          <input id="adminElementCreator" type="text" maxlength="40">
-
-          <label for="adminElementPoints">Points</label>
-          <input id="adminElementPoints" type="number" min="0" value="0">
-
-          <label for="adminElementTier">Tier</label>
-          <input id="adminElementTier" type="text" maxlength="20">
-
-          <label for="adminElementVideo">Video link</label>
-          <input id="adminElementVideo" type="url" placeholder="https://">
-
-          <button type="submit">Add Element</button>
-          <p id="adminElementMessage"></p>
+          <button class="primary-btn" type="submit">ADD ELEMENT</button>
         </form>
+
+        <p id="adminElementMessage" class="form-message"></p>
       </section>
 
-      <section class="admin-section">
-        <h3>Manage Players</h3>
-        <div id="adminPlayersList"></div>
+      <!-- SUBMISSIONS -->
+      <section class="admin-section admin-submissions-section">
+        <h3>SUBMISSIONS</h3>
+        <div id="adminSubmissionsList">
+          <p class="empty-state">Loading submissions...</p>
+        </div>
       </section>
 
-      <section class="admin-section">
-        <h3>Manage Elements</h3>
-        <div id="adminElementsList"></div>
-      </section>
     </div>
   </div>
-</div>
 
-<footer>
-  <span>GLOBAL NOOMIPLAYER LIST</span>
-  <span>COMMUNITY PROJECT</span>
-</footer>
+  <!-- USER SUBMISSIONS -->
+  <div id="mySubmissionsModal" class="modal hidden">
+    <div class="modal-box">
+      <button class="modal-close" data-close="mySubmissionsModal">✕</button>
+      <div class="modal-tag">ACCOUNT</div>
+      <h2>MY SUBMISSIONS</h2>
+      <div id="mySubmissionsList"></div>
+      <button id="logoutBtn" class="danger-btn">LOG OUT</button>
+    </div>
+  </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="./script.js?v=8"></script>
+  <footer class="footer">
+    <div class="logo footer-logo">NOOMI<span>LIST</span></div>
+    <p>GLOBAL NOOMIPLAYER LIST</p>
+    <span>Community ranking database.</span>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./script.js?v=9"></script>
 </body>
 </html>
