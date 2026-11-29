@@ -944,3 +944,49 @@ a:hover {
 a:visited {
   color: #8abaff;
 }
+
+/* ==========================================
+   COMPACT COMPLETED ELEMENTS
+   ========================================== */
+
+.profile-elements-section {
+  margin-top: 25px;
+}
+
+.profile-elements-section > h3 {
+  font-size: 14px;
+  letter-spacing: 1px;
+  margin-bottom: 18px;
+}
+
+.completed-group {
+  margin-bottom: 17px;
+}
+
+.completed-group h4 {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  margin: 0 0 8px;
+  color: white;
+}
+
+.completed-elements {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 15px;
+}
+
+.completed-elements a,
+.completed-elements span {
+  color: #ffffff !important;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.completed-elements a:hover {
+  color: #79bfff !important;
+  text-decoration: underline;
+}
