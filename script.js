@@ -10,7 +10,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const MAX_SKIN_SIZE = 5 * 1024 * 1024;
 
   const ADMIN_UIDS = [
-    "b3a0e864-75bb-46c3-bc1b-e2f289be977c",
+    "b3a0e864-7910-4d92-825f-f1432d8a05da",
     "dfef1a97-7910-4d92-825f-f1432d8a05da"
   ];
 
@@ -33,8 +33,15 @@ document.addEventListener("DOMContentLoaded", () => {
     gradusy: "GRADUSY",
     back_to_back: "BACK TO BACK",
     front_to_front: "FRONT TO FRONT",
-    future_list: "FUTURE LIST"
+    future_list: "FUTURE"
   };
+
+  const listOrder = [
+    "gradusy",
+    "back_to_back",
+    "front_to_front",
+    "future_list"
+  ];
 
   // ==========================================
   // HELPERS
@@ -72,6 +79,22 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function isAdmin() {
     return !!currentUser && ADMIN_UIDS.includes(currentUser.id);
+  }
+
+  function safeVideoUrl(value) {
+    if (!value) return null;
+
+    try {
+      const url = new URL(String(value).trim());
+
+      if (url.protocol !== "https:" && url.protocol !== "http:") {
+        return null;
+      }
+
+      return url.href;
+    } catch {
+      return null;
+    }
   }
 
   // ==========================================
@@ -210,20 +233,16 @@ document.addEventListener("DOMContentLoaded", () => {
       const pointsA = Number(a.points || 0);
       const pointsB = Number(b.points || 0);
 
-      // Players with 0 or fewer points go below
-      // all players who have positive points.
       const hasPointsA = pointsA > 0;
       const hasPointsB = pointsB > 0;
 
       if (hasPointsA && !hasPointsB) return -1;
       if (!hasPointsA && hasPointsB) return 1;
 
-      // Sort players with positive points by points.
       if (pointsA !== pointsB) {
         return pointsB - pointsA;
       }
 
-      // Tie-breaker: number of firsts.
       const firstA = Number(a.first || 0);
       const firstB = Number(b.first || 0);
 
@@ -231,7 +250,6 @@ document.addEventListener("DOMContentLoaded", () => {
         return firstB - firstA;
       }
 
-      // Tie-breaker: manual rank position.
       const rankA = Number(a.rank_position);
       const rankB = Number(b.rank_position);
 
@@ -245,7 +263,6 @@ document.addEventListener("DOMContentLoaded", () => {
       if (validA && !validB) return -1;
       if (!validA && validB) return 1;
 
-      // Final tie-breaker: alphabetical order.
       return String(a.name || "").localeCompare(
         String(b.name || "")
       );
@@ -505,19 +522,16 @@ document.addEventListener("DOMContentLoaded", () => {
           return item;
         });
 
-        const temporaryA = -1;
-        const temporaryB = -2;
-
         const { error: tempErrorA } = await supabase
           .from("noomi_elements")
-          .update({ rank_position: temporaryA })
+          .update({ rank_position: -1 })
           .eq("id", elementAId);
 
         if (tempErrorA) throw tempErrorA;
 
         const { error: tempErrorB } = await supabase
           .from("noomi_elements")
-          .update({ rank_position: temporaryB })
+          .update({ rank_position: -2 })
           .eq("id", elementBId);
 
         if (tempErrorB) throw tempErrorB;
@@ -888,15 +902,21 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    container.innerHTML = data.map(item => `
-      <div class="admin-submission">
-        <strong>${escapeHTML(item.element_name)}</strong>
-        <p>Status: ${escapeHTML(item.status || "pending")}</p>
-        <p>${escapeHTML(item.notes || "")}</p>
-        <a href="${escapeHTML(item.video_url)}"
-           target="_blank" rel="noopener">OPEN VIDEO</a>
-      </div>
-    `).join("");
+    container.innerHTML = data.map(item => {
+      const videoUrl = safeVideoUrl(item.video_url);
+
+      return `
+        <div class="admin-submission">
+          <strong>${escapeHTML(item.element_name)}</strong>
+          <p>Status: ${escapeHTML(item.status || "pending")}</p>
+          <p>${escapeHTML(item.notes || "")}</p>
+          ${videoUrl
+            ? `<a href="${escapeHTML(videoUrl)}"
+                 target="_blank" rel="noopener">OPEN VIDEO</a>`
+            : ""}
+        </div>
+      `;
+    }).join("");
   }
 
   // ==========================================
@@ -1207,50 +1227,69 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const rank = playerRank(player);
 
-    const completionCards = completionData.map(completion => {
-      const element = elementMap.get(
-        String(completion.element_id)
-      );
+    // ==========================================
+    // COMPACT COMPLETED ELEMENTS
+    // GROUPED BY LIST TYPE
+    // ==========================================
 
-      if (!element) return "";
+    const completionGroups = listOrder.map(type => {
+      const groupElements = completionData
+        .map(completion => {
+          const element = elementMap.get(
+            String(completion.element_id)
+          );
 
-      return `
-        <article class="profile-completion">
-          <div class="profile-completion-main">
-            <h3>${escapeHTML(element.name)}</h3>
+          if (!element || element.list_type !== type) {
+            return null;
+          }
 
-            <div class="profile-completion-info">
-              <span>${escapeHTML(element.tier || "No tier")}</span>
-              <span>${Number(element.points || 0)} POINTS</span>
-              <span>${escapeHTML(element.list_type || "")}</span>
-            </div>
+          const videoUrl = safeVideoUrl(
+            completion.video_url || element.video_url
+          );
 
-            ${element.creator
-              ? `<p>Creator: ${escapeHTML(element.creator)}</p>`
-              : ""}
+          return {
+            completion,
+            element,
+            videoUrl
+          };
+        })
+        .filter(Boolean);
 
-            ${completion.video_url
-              ? `<a href="${escapeHTML(completion.video_url)}"
-                   target="_blank" rel="noopener">
-                   WATCH COMPLETION
-                 </a>`
-              : element.video_url
-                ? `<a href="${escapeHTML(element.video_url)}"
-                     target="_blank" rel="noopener">
-                     WATCH VIDEO
-                   </a>`
-                : `<p>No video available.</p>`}
-          </div>
+      return {
+        type,
+        title: listNames[type],
+        elements: groupElements
+      };
+    }).filter(group => group.elements.length > 0);
 
-          ${isAdmin() ? `
-            <button
-              class="danger-btn profile-delete-completion"
-              data-completion-id="${escapeHTML(completion.id)}"
-            >DELETE</button>
-          ` : ""}
-        </article>
-      `;
-    }).join("");
+    const completionHTML = completionGroups.map(group => `
+      <div class="completed-group">
+        <h4>${escapeHTML(group.title)}</h4>
+
+        <div class="completed-elements">
+          ${group.elements.map(item => `
+            <span class="completed-element-item">
+              ${item.videoUrl
+                ? `<a
+                     href="${escapeHTML(item.videoUrl)}"
+                     target="_blank"
+                     rel="noopener"
+                   >${escapeHTML(item.element.name)}</a>`
+                : `<span>${escapeHTML(item.element.name)}</span>`}
+
+              ${isAdmin() ? `
+                <button
+                  type="button"
+                  class="profile-delete-completion"
+                  data-completion-id="${escapeHTML(item.completion.id)}"
+                  title="Delete completion"
+                >×</button>
+              ` : ""}
+            </span>
+          `).join("")}
+        </div>
+      </div>
+    `).join("");
 
     $("profileContent").innerHTML = `
       <div class="profile-header">
@@ -1283,8 +1322,8 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="profile-elements-section">
         <h3>COMPLETED ELEMENTS</h3>
 
-        ${completionData.length
-          ? completionCards
+        ${completionGroups.length
+          ? completionHTML
           : `<p class="empty-state">
                This player has no recorded completions yet.
              </p>`}
@@ -1366,6 +1405,14 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
           }
 
+          if (videoUrl && !safeVideoUrl(videoUrl)) {
+            message(
+              "profileCompletionMessage",
+              "Please enter a valid HTTP or HTTPS URL."
+            );
+            return;
+          }
+
           const alreadyCompleted = completionData.some(c =>
             String(c.element_id) === String(elementId)
           );
@@ -1407,7 +1454,6 @@ document.addEventListener("DOMContentLoaded", () => {
           );
 
           try {
-            // First, insert the completion.
             const { data: insertedCompletion, error: insertError } =
               await supabase
                 .from("noomi_player_completions")
@@ -1421,14 +1467,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
             if (insertError) throw insertError;
 
-            // Then update player points.
             const { error: pointsError } = await supabase
               .from("noomi_players")
               .update({ points: newPoints })
               .eq("id", player.id);
 
-            // If updating points fails, try to remove
-            // the newly inserted completion.
             if (pointsError) {
               await supabase
                 .from("noomi_player_completions")
@@ -1511,7 +1554,6 @@ document.addEventListener("DOMContentLoaded", () => {
             button.disabled = true;
 
             try {
-              // Delete the completion first.
               const { error: deleteError } = await supabase
                 .from("noomi_player_completions")
                 .delete()
@@ -1519,14 +1561,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
               if (deleteError) throw deleteError;
 
-              // Update the player's points.
               const { error: pointsError } = await supabase
                 .from("noomi_players")
                 .update({ points: newPoints })
                 .eq("id", player.id);
 
-              // If the points update fails, try to restore
-              // the deleted completion.
               if (pointsError) {
                 await supabase
                   .from("noomi_player_completions")
@@ -1692,6 +1731,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ==========================================
   // ELEMENTS
+  // ELEMENT NAMES ARE CLICKABLE VIDEO LINKS
   // ==========================================
 
   function renderElements() {
@@ -1744,21 +1784,34 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     }
 
-    $("elementTable").innerHTML = data.map((element, index) => `
-      <tr>
-        <td>${index + 1}</td>
-        <td class="name-cell">${escapeHTML(element.name)}</td>
-        <td>${escapeHTML(element.creator || "-")}</td>
-        <td>${Number(element.points || 0)}</td>
-        <td>${escapeHTML(element.tier || "-")}</td>
-        <td>
-          ${element.video_url
-            ? `<a href="${escapeHTML(element.video_url)}"
-                 target="_blank" rel="noopener">VIDEO</a>`
-            : "-"}
-        </td>
-      </tr>
-    `).join("");
+    $("elementTable").innerHTML = data.map((element, index) => {
+      const videoUrl = safeVideoUrl(element.video_url);
+
+      const elementName = videoUrl
+        ? `<a
+             class="element-name-link"
+             href="${escapeHTML(videoUrl)}"
+             target="_blank"
+             rel="noopener noreferrer"
+           >${escapeHTML(element.name)}</a>`
+        : escapeHTML(element.name);
+
+      return `
+        <tr>
+          <td>${index + 1}</td>
+          <td class="name-cell">${elementName}</td>
+          <td>${escapeHTML(element.creator || "-")}</td>
+          <td>${Number(element.points || 0)}</td>
+          <td>${escapeHTML(element.tier || "-")}</td>
+          <td>
+            ${videoUrl
+              ? `<a href="${escapeHTML(videoUrl)}"
+                   target="_blank" rel="noopener noreferrer">VIDEO</a>`
+              : "-"}
+          </td>
+        </tr>
+      `;
+    }).join("");
 
     if (!data.length) {
       $("elementTable").innerHTML =
@@ -1878,7 +1931,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ==========================================
   // ADD ELEMENT
-  // VIDEO URL REMOVED FROM ADD ELEMENT
+  // VIDEO URL SAVED TO SUPABASE
   // ==========================================
 
   $("addElementForm").addEventListener("submit", async event => {
@@ -1893,12 +1946,28 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
+    const videoInput = $("adminElementVideoUrl");
+    const rawVideoUrl = videoInput
+      ? videoInput.value.trim()
+      : "";
+
+    const videoUrl = rawVideoUrl
+      ? safeVideoUrl(rawVideoUrl)
+      : null;
+
+    if (rawVideoUrl && !videoUrl) {
+      message(
+        "adminElementMessage",
+        "Please enter a valid HTTP or HTTPS URL."
+      );
+      return;
+    }
+
     const existing = getListElements(selectedType);
 
     const nextRank = existing.length
       ? Math.max(
-          ...existing.map(e => Number(e.rank_position || 0)
-          )
+          ...existing.map(e => Number(e.rank_position || 0))
         ) + 1
       : 1;
 
@@ -1908,7 +1977,8 @@ document.addEventListener("DOMContentLoaded", () => {
       creator: $("adminElementCreator").value.trim(),
       points: Number($("adminElementPoints").value),
       tier: $("adminElementTier").value.trim(),
-      rank_position: nextRank
+      rank_position: nextRank,
+      video_url: videoUrl
     };
 
     message("adminElementMessage", "Adding element...");
@@ -1972,37 +2042,43 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    container.innerHTML = pending.map(submission => `
-      <article class="admin-submission">
-        <strong>${escapeHTML(submission.element_name)}</strong>
+    container.innerHTML = pending.map(submission => {
+      const videoUrl = safeVideoUrl(submission.video_url);
 
-        <p>
-          Submitted by:
-          ${escapeHTML(
-            submission.username ||
-            submission.user_id ||
-            "Unknown"
-          )}
-        </p>
+      return `
+        <article class="admin-submission">
+          <strong>${escapeHTML(submission.element_name)}</strong>
 
-        <p>${escapeHTML(submission.notes || "")}</p>
+          <p>
+            Submitted by:
+            ${escapeHTML(
+              submission.username ||
+              submission.user_id ||
+              "Unknown"
+            )}
+          </p>
 
-        <a href="${escapeHTML(submission.video_url)}"
-           target="_blank" rel="noopener">OPEN TIKTOK</a>
+          <p>${escapeHTML(submission.notes || "")}</p>
 
-        <div class="submission-actions">
-          <button class="primary-btn accept-submission"
-            data-id="${escapeHTML(submission.id)}">
-            ACCEPT
-          </button>
+          ${videoUrl
+            ? `<a href="${escapeHTML(videoUrl)}"
+                 target="_blank" rel="noopener">OPEN TIKTOK</a>`
+            : ""}
 
-          <button class="danger-btn reject-submission"
-            data-id="${escapeHTML(submission.id)}">
-            REJECT
-          </button>
-        </div>
-      </article>
-    `).join("");
+          <div class="submission-actions">
+            <button class="primary-btn accept-submission"
+              data-id="${escapeHTML(submission.id)}">
+              ACCEPT
+            </button>
+
+            <button class="danger-btn reject-submission"
+              data-id="${escapeHTML(submission.id)}">
+              REJECT
+            </button>
+          </div>
+        </article>
+      `;
+    }).join("");
 
     container.querySelectorAll(".accept-submission")
       .forEach(button => {
