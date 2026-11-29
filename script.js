@@ -1,10 +1,12 @@
 document.addEventListener("DOMContentLoaded", () => {
   const SUPABASE_URL = "https://tfrzzhswlnmtjsnyomqk.supabase.co";
   const SUPABASE_KEY = "sb_publishable_Xlbgc2KzoELblAov_BOkCA_wacCGPZz";
-  const ADMIN_UID = [ 
+
+  // ADMINS
+  const ADMIN_UIDS = [
     "b3a0e864-75bb-46c3-bc1b-e2f289be977c",
     "dfef1a97-7910-4d92-825f-f1432d8a05da"
-    ];
+  ];
 
   const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   const $ = id => document.getElementById(id);
@@ -21,8 +23,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;",
-      '"': "&quot;", "'": "&#039;"
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;"
     })[char]);
   }
 
@@ -57,7 +62,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if ($("signInBtn")) $("signInBtn").style.display = user ? "none" : "";
     if ($("signUpBtn")) $("signUpBtn").style.display = user ? "none" : "";
 
-    $("adminPanelBtn")?.classList.toggle("hidden", user?.id !== ADMIN_UID);
+    $("adminPanelBtn")?.classList.toggle(
+      "hidden",
+      !ADMIN_UIDS.includes(user?.id)
+    );
   }
 
   function openAuthForm(type = "signin") {
@@ -70,16 +78,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
     $("authContent").innerHTML = `
       <h2>${signup ? "Create account" : "Sign in"}</h2>
+
       <form id="authForm">
         <input id="authEmail" type="email" placeholder="Email" required>
-        ${signup ? `<input id="authUsername" type="text" placeholder="Username" minlength="3" maxlength="20" required>` : ""}
+
+        ${signup
+          ? `<input id="authUsername" type="text" placeholder="Username" minlength="3" maxlength="20" required>`
+          : ""}
+
         <input id="authPassword" type="password" placeholder="Password" minlength="6" required>
-        <button type="submit" id="authSubmitBtn">${signup ? "Create Account" : "Sign In"}</button>
+
+        <button type="submit" id="authSubmitBtn">
+          ${signup ? "Create Account" : "Sign In"}
+        </button>
       </form>
+
       <p id="authMessage"></p>
+
       <p>
         ${signup ? "Already have an account?" : "Don't have an account?"}
-        <button type="button" id="switchAuthBtn">${signup ? "Sign in" : "Sign up"}</button>
+        <button type="button" id="switchAuthBtn">
+          ${signup ? "Sign in" : "Sign up"}
+        </button>
       </p>
     `;
 
@@ -257,7 +277,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function isAdmin() {
     const { data, error } = await supabase.auth.getUser();
-    return !error && data.user?.id === ADMIN_UID;
+    return !error && ADMIN_UIDS.includes(data.user?.id);
   }
 
   async function loadData() {
@@ -382,8 +402,13 @@ document.addEventListener("DOMContentLoaded", () => {
         `).join("")
       : `<tr><td colspan="5">No elements added yet</td></tr>`;
 
-    if ($("elementsHeading")) $("elementsHeading").textContent = listNames[selectedList];
-    if ($("listPageTitle")) $("listPageTitle").textContent = listNames[selectedList];
+    if ($("elementsHeading")) {
+      $("elementsHeading").textContent = listNames[selectedList];
+    }
+
+    if ($("listPageTitle")) {
+      $("listPageTitle").textContent = listNames[selectedList];
+    }
   }
 
   $("elementSearch")?.addEventListener("input", renderElements);
@@ -399,9 +424,17 @@ document.addEventListener("DOMContentLoaded", () => {
     renderElements();
   }
 
-  $("backToBackBtn")?.addEventListener("click", () => selectElementList("back_to_back"));
-  $("frontToFrontBtn")?.addEventListener("click", () => selectElementList("front_to_front"));
-  $("gradusyBtn")?.addEventListener("click", () => selectElementList("gradusy"));
+  $("backToBackBtn")?.addEventListener("click", () =>
+    selectElementList("back_to_back")
+  );
+
+  $("frontToFrontBtn")?.addEventListener("click", () =>
+    selectElementList("front_to_front")
+  );
+
+  $("gradusyBtn")?.addEventListener("click", () =>
+    selectElementList("gradusy")
+  );
 
   $("elementsArrow")?.addEventListener("click", event => {
     event.stopPropagation();
@@ -421,7 +454,11 @@ document.addEventListener("DOMContentLoaded", () => {
     hide($("elementsSection"));
     $("playerTab")?.classList.add("active");
     $("elementsTab")?.classList.remove("active");
-    if ($("listPageTitle")) $("listPageTitle").textContent = "Player Ranking";
+
+    if ($("listPageTitle")) {
+      $("listPageTitle").textContent = "Player Ranking";
+    }
+
     renderPlayers();
   });
 
@@ -495,12 +532,18 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!name || !Object.hasOwn(listNames, list_type)) return;
 
     if (video_url && !/^https:\/\//i.test(video_url)) {
-      $("adminElementMessage").textContent = "Please enter a valid HTTPS video link.";
+      $("adminElementMessage").textContent =
+        "Please enter a valid HTTPS video link.";
       return;
     }
 
     const { error } = await supabase.from("noomi_elements").insert([{
-      name, list_type, creator, points, tier, video_url
+      name,
+      list_type,
+      creator,
+      points,
+      tier,
+      video_url
     }]);
 
     if (error) {
@@ -580,7 +623,6 @@ document.addEventListener("DOMContentLoaded", () => {
         btn.disabled = true;
       });
 
-      // Убираем заявку с экрана сразу
       entry.remove();
 
       const list = $("adminSubmissionsList");
@@ -617,7 +659,8 @@ document.addEventListener("DOMContentLoaded", () => {
       .order("created_at", { ascending: false });
 
     if (error) {
-      list.innerHTML = `<p>Could not load submissions: ${escapeHTML(error.message)}</p>`;
+      list.innerHTML =
+        `<p>Could not load submissions: ${escapeHTML(error.message)}</p>`;
       return;
     }
 
@@ -681,12 +724,15 @@ document.addEventListener("DOMContentLoaded", () => {
       if (hardest === null) return;
 
       const points = Number(pointsInput);
+
       if (!name.trim() || !Number.isFinite(points) || points < 0) {
         return alert("Invalid player data.");
       }
 
       const { error } = await supabase.from("noomi_players").update({
-        name: name.trim(), points, hardest: hardest.trim()
+        name: name.trim(),
+        points,
+        hardest: hardest.trim()
       }).eq("id", editId);
 
       if (error) return alert(error.message);
@@ -695,7 +741,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (deleteId) {
       if (!confirm("Delete this player?")) return;
 
-      const { error } = await supabase.from("noomi_players").delete().eq("id", deleteId);
+      const { error } = await supabase
+        .from("noomi_players")
+        .delete()
+        .eq("id", deleteId);
+
       if (error) return alert(error.message);
     }
 
@@ -736,12 +786,17 @@ document.addEventListener("DOMContentLoaded", () => {
         "List: gradusy, back_to_back, front_to_front",
         element.list_type
       );
+
       if (list_type === null) return;
 
       const points = Number(pointsInput);
 
-      if (!name.trim() || !Number.isFinite(points) || points < 0 ||
-          !Object.hasOwn(listNames, list_type)) {
+      if (
+        !name.trim() ||
+        !Number.isFinite(points) ||
+        points < 0 ||
+        !Object.hasOwn(listNames, list_type)
+      ) {
         return alert("Invalid element data.");
       }
 
@@ -764,7 +819,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (deleteId) {
       if (!confirm("Delete this element?")) return;
 
-      const { error } = await supabase.from("noomi_elements").delete().eq("id", deleteId);
+      const { error } = await supabase
+        .from("noomi_elements")
+        .delete()
+        .eq("id", deleteId);
+
       if (error) return alert(error.message);
     }
 
@@ -832,8 +891,12 @@ document.addEventListener("DOMContentLoaded", () => {
       button.textContent = "Submitting...";
 
       try {
-        const { data: userData, error: userError } = await supabase.auth.getUser();
-        if (userError || !userData.user) throw new Error("Please sign in again.");
+        const { data: userData, error: userError } =
+          await supabase.auth.getUser();
+
+        if (userError || !userData.user) {
+          throw new Error("Please sign in again.");
+        }
 
         const { error: insertError } = await supabase
           .from("noomi_submissions")
@@ -867,8 +930,11 @@ document.addEventListener("DOMContentLoaded", () => {
     hide($("homePage"));
     show($("listPage"));
 
-    if (type === "elements") $("elementsTab")?.click();
-    else $("playerTab")?.click();
+    if (type === "elements") {
+      $("elementsTab")?.click();
+    } else {
+      $("playerTab")?.click();
+    }
 
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -936,10 +1002,14 @@ document.addEventListener("DOMContentLoaded", () => {
     if (event.target === $("authModal")) closeModal();
   });
 
-  $("closeProfileBtn")?.addEventListener("click", () => hide($("profileModal")));
+  $("closeProfileBtn")?.addEventListener("click", () =>
+    hide($("profileModal"))
+  );
 
   $("profileModal")?.addEventListener("click", event => {
-    if (event.target === $("profileModal")) hide($("profileModal"));
+    if (event.target === $("profileModal")) {
+      hide($("profileModal"));
+    }
   });
 
   // =========================
