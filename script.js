@@ -4,7 +4,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // ==========================================
 
   const SUPABASE_URL = "https://tfrzzhswlnmtjsnyomqk.supabase.co";
-  const SUPABASE_KEY = "sb_publishable_Xlbgc2KzoELblAov_BOkCA_wacCGPZz";
+  const SUPABASE_KEY = "sb_publishable_Xlbgc2KZoELblAov_BOkCA_wacCGPZz";
 
   const SKIN_BUCKET = "player-skins";
   const MAX_SKIN_SIZE = 5 * 1024 * 1024;
@@ -12,6 +12,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const ADMIN_UIDS = [
     "b3a0e864-75bb-46c3-bc1b-e2f289be977c",
     "dfef1a97-7910-4d92-825f-f1432d8a05da"
+  ];
+
+  const ADMIN_EMAILS = [
+    "karim190511@gmail.com"
   ];
 
   const supabase = window.supabase.createClient(
@@ -29,18 +33,30 @@ document.addEventListener("DOMContentLoaded", () => {
   let authMode = "signin";
   let currentProfilePlayer = null;
 
+  // ==========================================
+  // ELEMENT LISTS
+  // ==========================================
+
   const listNames = {
     gradusy: "GRADUSY",
     back_to_back: "BACK TO BACK",
     front_to_front: "FRONT TO FRONT",
-    future_list: "FUTURE"
+    future_list: "FUTURE",
+    kumquat: "KUMQUAT",
+    eger: "EGER",
+    korbut: "KORBUT",
+    ginger: "GINGER"
   };
 
   const listOrder = [
     "gradusy",
     "back_to_back",
     "front_to_front",
-    "future_list"
+    "future_list",
+    "kumquat",
+    "eger",
+    "korbut",
+    "ginger"
   ];
 
   // ==========================================
@@ -78,7 +94,14 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function isAdmin() {
-    return !!currentUser && ADMIN_UIDS.includes(currentUser.id);
+    if (!currentUser) return false;
+
+    return (
+      ADMIN_UIDS.includes(currentUser.id) ||
+      ADMIN_EMAILS.includes(
+        String(currentUser.email || "").toLowerCase()
+      )
+    );
   }
 
   function safeVideoUrl(value) {
@@ -225,7 +248,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ==========================================
   // PLAYER RANKING
-  // POINTS FIRST, ZERO POINTS LAST
   // ==========================================
 
   function sortedPlayers() {
@@ -689,20 +711,25 @@ document.addEventListener("DOMContentLoaded", () => {
   // ELEMENT LIST BUTTONS
   // ==========================================
 
-  $("backToBackBtn").addEventListener("click", () => {
-    selectElementList("back_to_back");
-  });
+  const elementListButtons = {
+    back_to_back: "backToBackBtn",
+    front_to_front: "frontToFrontBtn",
+    gradusy: "gradusyBtn",
+    future_list: "futureListBtn",
+    kumquat: "kumquatBtn",
+    eger: "egerBtn",
+    korbut: "korbutBtn",
+    ginger: "gingerBtn"
+  };
 
-  $("frontToFrontBtn").addEventListener("click", () => {
-    selectElementList("front_to_front");
-  });
+  Object.entries(elementListButtons).forEach(([type, buttonId]) => {
+    const button = $(buttonId);
 
-  $("gradusyBtn").addEventListener("click", () => {
-    selectElementList("gradusy");
-  });
-
-  $("futureListBtn").addEventListener("click", () => {
-    selectElementList("future_list");
+    if (button) {
+      button.addEventListener("click", () => {
+        selectElementList(type);
+      });
+    }
   });
 
   function selectElementList(type) {
@@ -714,14 +741,7 @@ document.addEventListener("DOMContentLoaded", () => {
       btn.classList.remove("active");
     });
 
-    const map = {
-      back_to_back: "backToBackBtn",
-      front_to_front: "frontToFrontBtn",
-      gradusy: "gradusyBtn",
-      future_list: "futureListBtn"
-    };
-
-    const activeButton = $(map[type]);
+    const activeButton = $(elementListButtons[type]);
 
     if (activeButton) {
       activeButton.classList.add("active");
@@ -1228,8 +1248,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const rank = playerRank(player);
 
     // ==========================================
-    // COMPACT COMPLETED ELEMENTS
-    // GROUPED BY LIST TYPE
+    // COMPLETED ELEMENTS
+    // ALL EIGHT LISTS
     // ==========================================
 
     const completionGroups = listOrder.map(type => {
@@ -1349,7 +1369,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
               ${elements.map(element => `
                 <option value="${escapeHTML(element.id)}">
-                  ${escapeHTML(element.name)}
+                  ${escapeHTML(listNames[element.list_type] || element.list_type)}
+                  — ${escapeHTML(element.name)}
                   — ${escapeHTML(element.tier || "-")}
                   — ${Number(element.points || 0)} pts
                 </option>
@@ -1387,7 +1408,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // ==========================================
       // ADD COMPLETION
-      // AUTOMATICALLY ADD ELEMENT POINTS
       // ==========================================
 
       $("profileAddCompletionForm").addEventListener(
@@ -1510,7 +1530,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
       // ==========================================
       // DELETE COMPLETION
-      // AUTOMATICALLY REMOVE ELEMENT POINTS
       // ==========================================
 
       document.querySelectorAll(".profile-delete-completion")
@@ -1731,7 +1750,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ==========================================
   // ELEMENTS
-  // ELEMENT NAMES ARE CLICKABLE VIDEO LINKS
   // ==========================================
 
   function renderElements() {
@@ -1839,7 +1857,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ==========================================
   // ADD PLAYER
-  // NEW PLAYERS GO TO THE END
   // ==========================================
 
   $("addPlayerForm").addEventListener("submit", async event => {
@@ -1931,7 +1948,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ==========================================
   // ADD ELEMENT
-  // VIDEO URL SAVED TO SUPABASE
   // ==========================================
 
   $("addElementForm").addEventListener("submit", async event => {
