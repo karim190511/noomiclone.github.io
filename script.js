@@ -25,14 +25,19 @@ document.addEventListener("DOMContentLoaded", () => {
   let elements = [];
   let submissions = [];
   let currentUser = null;
-  let selectedList = "gradusy";
+
+  // HTML initially has BACK TO BACK active.
+  let selectedList = "back_to_back";
+
   let authMode = "signin";
   let currentProfilePlayer = null;
 
+  // ALL FOUR ELEMENT LISTS
   const listNames = {
     gradusy: "GRADUSY",
     back_to_back: "BACK TO BACK",
-    front_to_front: "FRONT TO FRONT"
+    front_to_front: "FRONT TO FRONT",
+    future_list: "FUTURE LIST"
   };
 
   // ==========================================
@@ -444,19 +449,30 @@ document.addEventListener("DOMContentLoaded", () => {
     renderElements();
   });
 
-  $("backToBackBtn").addEventListener("click", () =>
-    selectElementList("back_to_back")
-  );
+  // ==========================================
+  // ELEMENT LIST BUTTONS
+  // ==========================================
 
-  $("frontToFrontBtn").addEventListener("click", () =>
-    selectElementList("front_to_front")
-  );
+  $("backToBackBtn").addEventListener("click", () => {
+    selectElementList("back_to_back");
+  });
 
-  $("gradusyBtn").addEventListener("click", () =>
-    selectElementList("gradusy")
-  );
+  $("frontToFrontBtn").addEventListener("click", () => {
+    selectElementList("front_to_front");
+  });
+
+  $("gradusyBtn").addEventListener("click", () => {
+    selectElementList("gradusy");
+  });
+
+  // NEW: FUTURE LIST BUTTON
+  $("futureListBtn").addEventListener("click", () => {
+    selectElementList("future_list");
+  });
 
   function selectElementList(type) {
+    if (!listNames[type]) return;
+
     selectedList = type;
 
     document.querySelectorAll(".element-list-btn").forEach(btn => {
@@ -466,10 +482,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const map = {
       back_to_back: "backToBackBtn",
       front_to_front: "frontToFrontBtn",
-      gradusy: "gradusyBtn"
+      gradusy: "gradusyBtn",
+      future_list: "futureListBtn"
     };
 
-    $(map[type]).classList.add("active");
+    const activeButton = $(map[type]);
+
+    if (activeButton) {
+      activeButton.classList.add("active");
+    }
+
     $("elementListTitle").textContent = listNames[type];
 
     renderElements();
@@ -1458,7 +1480,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // ==========================================
-  // ADD ELEMENT
+  // ADD ELEMENT TO ANY OF THE FOUR LISTS
   // ==========================================
 
   $("addElementForm").addEventListener("submit", async event => {
@@ -1466,9 +1488,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (!isAdmin()) return;
 
+    const selectedType = $("adminElementList").value;
+
+    if (!listNames[selectedType]) {
+      message("adminElementMessage", "Select a valid element list.");
+      return;
+    }
+
     const element = {
       name: $("adminElementName").value.trim(),
-      list_type: $("adminElementList").value,
+      list_type: selectedType,
       creator: $("adminElementCreator").value.trim(),
       points: Number($("adminElementPoints").value),
       tier: $("adminElementTier").value.trim(),
@@ -1490,10 +1519,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     message(
       "adminElementMessage",
-      "Element added successfully."
+      `${listNames[selectedType]}: element added successfully.`
     );
 
+    // Refresh data and display the list where the element was added.
     await loadData();
+
+    $("elementsTab").click();
+    selectElementList(selectedType);
   });
 
   // ==========================================
