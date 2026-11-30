@@ -1117,14 +1117,44 @@ document.addEventListener("DOMContentLoaded", () => {
             <label for="profileElementSelect">ELEMENT</label>
             <select id="profileElementSelect" required>
               <option value="">Select element</option>
-              ${elements.map(element => `
-                <option value="${escapeHTML(element.id)}">
-                  ${escapeHTML(listNames[element.list_type] || element.list_type)}
-                  — ${escapeHTML(element.name)}
-                  — ${escapeHTML(element.tier || "-")}
-                  — ${Number(element.points || 0)} pts
-                </option>
-              `).join("")}
+
+              ${listOrder.map(type => {
+                const groupElements = elements
+                  .filter(element => element.list_type === type)
+                  .sort((a, b) => {
+                    const rankA = Number(a.rank_position);
+                    const rankB = Number(b.rank_position);
+
+                    const validA = Number.isFinite(rankA);
+                    const validB = Number.isFinite(rankB);
+
+                    if (validA && validB && rankA !== rankB) {
+                      return rankA - rankB;
+                    }
+
+                    if (validA && !validB) return -1;
+                    if (!validA && validB) return 1;
+
+                    return String(a.name || "").localeCompare(
+                      String(b.name || "")
+                    );
+                  });
+
+                if (!groupElements.length) return "";
+
+                return `
+                  <optgroup label="${escapeHTML(listNames[type])}">
+                    ${groupElements.map(element => `
+                      <option value="${escapeHTML(element.id)}">
+                        ${escapeHTML(element.name)}
+                        — ${escapeHTML(element.tier || "-")}
+                        — ${Number(element.points || 0)} pts
+                      </option>
+                    `).join("")}
+                  </optgroup>
+                `;
+              }).join("")}
+
             </select>
 
             <label for="profileCompletionVideo">VIDEO URL (OPTIONAL)</label>
