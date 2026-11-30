@@ -382,6 +382,63 @@ document.addEventListener("DOMContentLoaded", () => {
       });
   }
 
+  // ==========================================
+  // AUTOMATIC ELEMENT RANKING BY POINTS
+  // ==========================================
+
+  async function syncElementRankByPoints(type) {
+    if (!isAdmin()) {
+      throw new Error("Admin access required.");
+    }
+
+    const ordered = elements
+      .filter(element => element.list_type === type)
+      .sort((a, b) => {
+        const pointsA = Number(a.points || 0);
+        const pointsB = Number(b.points || 0);
+
+        // Higher points come first.
+        if (pointsA !== pointsB) {
+          return pointsB - pointsA;
+        }
+
+        // Keep the previous order when points are equal.
+        const rankA = Number(a.rank_position);
+        const rankB = Number(b.rank_position);
+
+        const validA = Number.isFinite(rankA) && rankA > 0;
+        const validB = Number.isFinite(rankB) && rankB > 0;
+
+        if (validA && validB && rankA !== rankB) {
+          return rankA - rankB;
+        }
+
+        if (validA && !validB) return -1;
+        if (!validA && validB) return 1;
+
+        return String(a.name || "").localeCompare(
+          String(b.name || "")
+        );
+      });
+
+    // Update positions in Supabase.
+    for (let i = 0; i < ordered.length; i++) {
+      const element = ordered[i];
+      const newPosition = i + 1;
+
+      if (Number(element.rank_position) === newPosition) {
+        continue;
+      }
+
+      const { error } = await supabase
+        .from("noomi_elements")
+        .update({ rank_position: newPosition })
+        .eq("id", element.id);
+
+      if (error) throw error;
+    }
+  }
+
   function renderSwapElementOptions() {
     const selectA = $("swapElementA");
     const selectB = $("swapElementB");
@@ -1714,25 +1771,36 @@ document.addEventListener("DOMContentLoaded", () => {
 
     message("adminElementMessage", "Adding element...");
 
-    const { error } = await supabase
-      .from("noomi_elements")
-      .insert(element);
+    try {
+      const { error } = await supabase
+        .from("noomi_elements")
+        .insert(element);
 
-    if (error) {
-      message("adminElementMessage", error.message);
-      return;
+      if (error) throw error;
+
+      // Fetch the newly inserted element into local data.
+      await loadData();
+
+      // Automatically recalculate the selected list's ranking by points.
+      await syncElementRankByPoints(selectedType);
+
+      // Fetch the updated ranking from Supabase.
+      await loadData();
+
+      $("addElementForm").reset();
+
+      message(
+        "adminElementMessage",
+        `${listNames[selectedType]}: element added and ranked by points successfully.`
+      );
+
+      $("elementsTab").click();
+      selectElementList(selectedType);
+
+    } catch (error) {
+      message("adminElementMessage", "Error: " + error.message);
+      await loadData();
     }
-
-    $("addElementForm").reset();
-
-    message(
-      "adminElementMessage",
-      `${listNames[selectedType]}: element added successfully.`
-    );
-
-    await loadData();
-    $("elementsTab").click();
-    selectElementList(selectedType);
   });
 
   // ==========================================
