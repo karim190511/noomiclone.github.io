@@ -4,7 +4,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // ==========================================
 
   const SUPABASE_URL = "https://tfrzzhswlnmtjsnyomqk.supabase.co";
-  const SUPABASE_KEY = "sb_publishable_Xlbgc2KzoELblAov_BOkCA_wacCGPZz";
+  const SUPABASE_KEY = "sb_publishable_Xlbgc2KzoELblAov_BOkCA_wacCGPZ";
 
   const SKIN_BUCKET = "player-skins";
   const MAX_SKIN_SIZE = 5 * 1024 * 1024;
@@ -1023,7 +1023,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const completionData = completions || [];
 
-    // ELEMENTS ALREADY COMPLETED
     const completedElementIds = new Set(
       completionData.map(c => String(c.element_id))
     );
@@ -1481,21 +1480,6 @@ document.addEventListener("DOMContentLoaded", () => {
           <p>${escapeHTML(element.creator || "-")}</p>
         </div>
 
-        <div class="completed-group">
-          <p><strong>COLLABORATION</strong></p>
-          <p>${escapeHTML(element.collaboration || "-")}</p>
-        </div>
-
-        <div class="completed-group">
-          <p><strong>CONTACT</strong></p>
-          <p>${escapeHTML(element.contact || "-")}</p>
-        </div>
-
-        <div class="completed-group">
-          <p><strong>DESCRIPTION</strong></p>
-          <p>${escapeHTML(element.description || "-")}</p>
-        </div>
-
         ${videoUrl ? `
           <div class="completed-group">
             <p><strong>VIDEO</strong></p>
@@ -1889,7 +1873,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // ==========================================
-  // ADD ELEMENT (NEW FIELDS)
+  // ADD ELEMENT
   // ==========================================
 
   $("addElementForm").addEventListener("submit", async event => {
@@ -1921,6 +1905,9 @@ document.addEventListener("DOMContentLoaded", () => {
       ? Math.max(...existing.map(e => Number(e.rank_position || 0))) + 1
       : 1;
 
+    // Only the required fields are sent to Supabase.
+    // Collaboration, contact and description are no longer used.
+
     const element = {
       name: $("adminElementName").value.trim(),
       list_type: selectedType,
@@ -1928,12 +1915,7 @@ document.addEventListener("DOMContentLoaded", () => {
       points: Number($("adminElementPoints").value),
       tier: $("adminElementTier").value.trim(),
       rank_position: nextRank,
-      video_url: videoUrl,
-
-      // NEW FIELDS
-      collaboration: $("adminElementCollaboration")?.value.trim() || "",
-      contact: $("adminElementContact")?.value.trim() || "",
-      description: $("adminElementDescription")?.value.trim() || ""
+      video_url: videoUrl
     };
 
     message("adminElementMessage", "Adding element...");
