@@ -12,21 +12,43 @@
       display:block;width:150px;height:150px;object-fit:contain;
       background:#171717;border-radius:12px;padding:10px;margin:12px 0;
     }
-    .player-skin-image {width:100%;height:100%;object-fit:contain;display:block}
-    .skin-upload-label {display:block;margin-top:12px;margin-bottom:7px;font-size:12px;font-weight:bold}
-    .skin-upload-note {font-size:12px;opacity:.7;margin-top:6px}
-    .skin-placeholder {width:100%;height:100%}
-    .swap-ranks-form select,.swap-elements-form select {width:100%;margin-bottom:12px}
+    .player-skin-image {
+      width:100%;height:100%;object-fit:contain;display:block;
+    }
+    .skin-upload-label {
+      display:block;margin-top:12px;margin-bottom:7px;
+      font-size:12px;font-weight:bold;
+    }
+    .skin-upload-note {
+      font-size:12px;opacity:.7;margin-top:6px;
+    }
+    .skin-placeholder {
+      width:100%;height:100%;
+    }
+    .swap-ranks-form select,
+    .swap-elements-form select {
+      width:100%;margin-bottom:12px;
+    }
 
-    .element-extra-fields {
+    .site-credits {
+      margin-top:22px;
+      padding-top:18px;
+      border-top:1px solid rgba(255,255,255,.12);
       display:flex;
       flex-direction:column;
-      gap:10px;
-      margin-top:10px;
+      gap:8px;
+      font-size:12px;
+      opacity:.75;
     }
-    .element-extra-fields input,
-    .element-extra-fields textarea {
-      width:100%;
+    .site-credits p {
+      margin:0;
+    }
+    .site-credits a {
+      color:inherit;
+      text-decoration:none;
+    }
+    .site-credits a:hover {
+      text-decoration:underline;
     }
   </style>
 </head>
@@ -43,9 +65,12 @@
 
   <aside id="sideMenu" class="side-menu">
     <div class="menu-header">
-      <span>MENU</span><button id="closeMenuBtn">✕</button>
+      <span>MENU</span>
+      <button id="closeMenuBtn">✕</button>
     </div>
+
     <button id="homeMenuBtn" class="menu-item">Home</button>
+
     <div class="menu-group">
       <button id="listsMenuBtn" class="menu-item">Lists ▾</button>
       <div id="listsSubmenu" class="submenu hidden">
@@ -53,6 +78,7 @@
         <button id="elementsMenuBtn">Elements</button>
       </div>
     </div>
+
     <div class="menu-group">
       <button id="languageMenuBtn" class="menu-item">Language ▾</button>
       <div id="languageSubmenu" class="submenu hidden">
@@ -60,6 +86,7 @@
         <button data-lang="ru">Русский</button>
       </div>
     </div>
+
     <button id="signInMenuBtn" class="menu-item">Sign in</button>
     <button id="signUpMenuBtn" class="menu-item">Sign up</button>
   </aside>
@@ -70,6 +97,7 @@
         <div class="hero-tag">GLOBAL RANKING</div>
         <h1>NOOMI<span>PLAYER LIST</span></h1>
         <p>Global NoomiPlayer rankings.</p>
+
         <div class="hero-buttons">
           <button id="exploreBtn" class="primary-btn">EXPLORE RANKING</button>
           <button id="submitRecordBtn" class="secondary-btn">SUBMIT A RECORD</button>
@@ -82,11 +110,13 @@
           <h3>PLAYER RANKING</h3>
           <p>Players ranked by their points and achievements.</p>
         </div>
+
         <div class="info-card">
           <span class="info-number">02</span>
           <h3>ELEMENTS</h3>
           <p>Explore the element lists and their creators.</p>
         </div>
+
         <div class="info-card">
           <span class="info-number">03</span>
           <h3>SUBMISSIONS</h3>
@@ -344,26 +374,11 @@
           <input id="adminElementPoints" type="number" placeholder="Points" required>
           <input id="adminElementTier" type="text" placeholder="Tier">
 
-          <!-- NEW ELEMENT INFORMATION -->
-          <div class="element-extra-fields">
-            <input
-              id="adminElementCollaboration"
-              type="text"
-              placeholder="Collaboration / Collaborators (optional)"
-            >
-
-            <input
-              id="adminElementContact"
-              type="text"
-              placeholder="Contact (optional)"
-            >
-
-            <textarea
-              id="adminElementDescription"
-              placeholder="Element description (optional)"
-              rows="3"
-            ></textarea>
-          </div>
+          <input
+            id="adminElementVideoUrl"
+            type="url"
+            placeholder="Video URL (optional)"
+          >
 
           <button class="primary-btn" type="submit">ADD ELEMENT</button>
         </form>
@@ -430,6 +445,12 @@
     <div class="logo footer-logo">NOOMI<span>LIST</span></div>
     <p>GLOBAL NOOMIPLAYER LIST</p>
     <span>Community ranking database.</span>
+
+    <div class="site-credits">
+      <p>Сайт был создан: Cursed</p>
+      <p>Принимали участие: YuFy, Наисильнейший</p>
+      <p>Сотрудничество: <a href="mailto:karim190511@gmail.com">karim190511@gmail.com</a></p>
+    </div>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
