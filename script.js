@@ -14,9 +14,7 @@ document.addEventListener("DOMContentLoaded", () => {
     "dfef1a97-7910-4d92-825f-f1432d8a05da"
   ];
 
-  const ADMIN_EMAILS = [
-    "karim190511@gmail.com"
-  ];
+  const ADMIN_EMAILS = ["karim190511@gmail.com"];
 
   const supabase = window.supabase.createClient(
     SUPABASE_URL,
@@ -34,7 +32,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let currentProfilePlayer = null;
 
   // ==========================================
-  // ELEMENT LISTS
+  // LISTS
   // ==========================================
 
   const listNames = {
@@ -96,12 +94,10 @@ document.addEventListener("DOMContentLoaded", () => {
   function isAdmin() {
     if (!currentUser) return false;
 
-    return (
-      ADMIN_UIDS.includes(currentUser.id) ||
+    return ADMIN_UIDS.includes(currentUser.id) ||
       ADMIN_EMAILS.includes(
         String(currentUser.email || "").toLowerCase()
-      )
-    );
+      );
   }
 
   function safeVideoUrl(value) {
@@ -110,7 +106,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const url = new URL(String(value).trim());
 
-      if (url.protocol !== "https:" && url.protocol !== "http:") {
+      if (!["https:", "http:"].includes(url.protocol)) {
         return null;
       }
 
@@ -121,19 +117,13 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==========================================
-  // SKIN UPLOAD
+  // SKINS
   // ==========================================
 
   function validateSkin(file) {
     if (!file) return "Choose an image first.";
 
-    const allowedTypes = [
-      "image/png",
-      "image/jpeg",
-      "image/webp"
-    ];
-
-    if (!allowedTypes.includes(file.type)) {
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
       return "Only PNG, JPG and WEBP images are supported.";
     }
 
@@ -145,9 +135,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function uploadPlayerSkin(playerId, file) {
-    if (!isAdmin()) {
-      throw new Error("Admin access required.");
-    }
+    if (!isAdmin()) throw new Error("Admin access required.");
 
     const validationError = validateSkin(file);
     if (validationError) throw new Error(validationError);
@@ -158,12 +146,10 @@ document.addEventListener("DOMContentLoaded", () => {
       "image/webp": "webp"
     };
 
-    const extension = extensions[file.type];
-
     const filePath = `${playerId}/${Date.now()}-${Math.random()
-      .toString(36).slice(2)}.${extension}`;
+      .toString(36).slice(2)}.${extensions[file.type]}`;
 
-    const { error: uploadError } = await supabase.storage
+    const { error } = await supabase.storage
       .from(SKIN_BUCKET)
       .upload(filePath, file, {
         cacheControl: "3600",
@@ -171,7 +157,7 @@ document.addEventListener("DOMContentLoaded", () => {
         contentType: file.type
       });
 
-    if (uploadError) throw uploadError;
+    if (error) throw error;
 
     const { data } = supabase.storage
       .from(SKIN_BUCKET)
@@ -250,11 +236,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const pointsA = Number(a.points || 0);
       const pointsB = Number(b.points || 0);
 
-      const hasPointsA = pointsA > 0;
-      const hasPointsB = pointsB > 0;
-
-      if (hasPointsA && !hasPointsB) return -1;
-      if (!hasPointsA && hasPointsB) return 1;
+      if (pointsA > 0 && pointsB <= 0) return -1;
+      if (pointsB > 0 && pointsA <= 0) return 1;
 
       if (pointsA !== pointsB) return pointsB - pointsA;
 
@@ -371,25 +354,20 @@ document.addEventListener("DOMContentLoaded", () => {
       .sort((a, b) => {
         const rankA = Number(a.rank_position);
         const rankB = Number(b.rank_position);
-        const validA = Number.isFinite(rankA);
-        const validB = Number.isFinite(rankB);
 
-        if (validA && validB && rankA !== rankB) return rankA - rankB;
-        if (validA && !validB) return -1;
-        if (!validA && validB) return 1;
+        if (Number.isFinite(rankA) && Number.isFinite(rankB) && rankA !== rankB) {
+          return rankA - rankB;
+        }
+
+        if (Number.isFinite(rankA) && !Number.isFinite(rankB)) return -1;
+        if (!Number.isFinite(rankA) && Number.isFinite(rankB)) return 1;
 
         return String(a.name || "").localeCompare(String(b.name || ""));
       });
   }
 
-  // ==========================================
-  // AUTOMATIC ELEMENT RANKING BY POINTS
-  // ==========================================
-
   async function syncElementRankByPoints(type) {
-    if (!isAdmin()) {
-      throw new Error("Admin access required.");
-    }
+    if (!isAdmin()) throw new Error("Admin access required.");
 
     const ordered = elements
       .filter(element => element.list_type === type)
@@ -397,42 +375,30 @@ document.addEventListener("DOMContentLoaded", () => {
         const pointsA = Number(a.points || 0);
         const pointsB = Number(b.points || 0);
 
-        // Higher points come first.
-        if (pointsA !== pointsB) {
-          return pointsB - pointsA;
-        }
+        if (pointsA !== pointsB) return pointsB - pointsA;
 
-        // Keep the previous order when points are equal.
         const rankA = Number(a.rank_position);
         const rankB = Number(b.rank_position);
 
         const validA = Number.isFinite(rankA) && rankA > 0;
         const validB = Number.isFinite(rankB) && rankB > 0;
 
-        if (validA && validB && rankA !== rankB) {
-          return rankA - rankB;
-        }
-
+        if (validA && validB && rankA !== rankB) return rankA - rankB;
         if (validA && !validB) return -1;
         if (!validA && validB) return 1;
 
-        return String(a.name || "").localeCompare(
-          String(b.name || "")
-        );
+        return String(a.name || "").localeCompare(String(b.name || ""));
       });
 
-    // Update positions in Supabase.
     for (let i = 0; i < ordered.length; i++) {
       const element = ordered[i];
-      const newPosition = i + 1;
+      const position = i + 1;
 
-      if (Number(element.rank_position) === newPosition) {
-        continue;
-      }
+      if (Number(element.rank_position) === position) continue;
 
       const { error } = await supabase
         .from("noomi_elements")
-        .update({ rank_position: newPosition })
+        .update({ rank_position: position })
         .eq("id", element.id);
 
       if (error) throw error;
@@ -503,11 +469,11 @@ document.addEventListener("DOMContentLoaded", () => {
       message("swapElementsMessage", "Swapping positions...");
 
       try {
-        const originalPositionA = ordered.findIndex(
+        const positionA = ordered.findIndex(
           e => String(e.id) === String(elementAId)
         ) + 1;
 
-        const originalPositionB = ordered.findIndex(
+        const positionB = ordered.findIndex(
           e => String(e.id) === String(elementBId)
         ) + 1;
 
@@ -543,20 +509,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const { error: finalErrorA } = await supabase
           .from("noomi_elements")
-          .update({ rank_position: originalPositionB })
+          .update({ rank_position: positionB })
           .eq("id", elementAId);
 
         if (finalErrorA) throw finalErrorA;
 
         const { error: finalErrorB } = await supabase
           .from("noomi_elements")
-          .update({ rank_position: originalPositionA })
+          .update({ rank_position: positionA })
           .eq("id", elementBId);
 
         if (finalErrorB) throw finalErrorB;
 
         await loadData();
         renderSwapElementOptions();
+
         message("swapElementsMessage", "Element positions successfully swapped!");
       } catch (error) {
         message("swapElementsMessage", "Error: " + error.message);
@@ -715,7 +682,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     $("authTitle").textContent = type === "signup" ? "CREATE ACCOUNT" : "SIGN IN";
     $("authSubmitBtn").textContent = type === "signup" ? "CREATE ACCOUNT" : "SIGN IN";
-    $("authPassword").autocomplete = type === "signup" ? "new-password" : "current-password";
+
+    $("authPassword").autocomplete =
+      type === "signup" ? "new-password" : "current-password";
 
     $("authUsername").classList.toggle("hidden", type !== "signup");
     $("authUsername").required = type === "signup";
@@ -772,7 +741,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (error) throw error;
 
-        message("authMessage", "Account created. Check your email if verification is required.");
+        message(
+          "authMessage",
+          "Account created. Check your email if verification is required."
+        );
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email,
@@ -780,6 +752,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
 
         if (error) throw error;
+
         closeModal("authModal");
       }
     } catch (error) {
@@ -846,7 +819,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==========================================
-  // DATA LOADING
+  // LOAD DATA
   // ==========================================
 
   async function loadData() {
@@ -913,10 +886,6 @@ document.addEventListener("DOMContentLoaded", () => {
     renderPlayerTable(remaining);
   }
 
-  // ==========================================
-  // PODIUM
-  // ==========================================
-
   function renderPodium() {
     const top = sortedPlayers().slice(0, 3);
 
@@ -932,10 +901,6 @@ document.addEventListener("DOMContentLoaded", () => {
       `;
     }).join("");
   }
-
-  // ==========================================
-  // TOP 10 PLAYER CARDS
-  // ==========================================
 
   function renderPlayerCards(data) {
     const container = $("playerCards");
@@ -990,10 +955,6 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     });
   }
-
-  // ==========================================
-  // PLAYERS 11+ TABLE
-  // ==========================================
 
   function renderPlayerTable(data) {
     const table = $("playerTable");
@@ -1165,16 +1126,27 @@ document.addEventListener("DOMContentLoaded", () => {
 
       ${isAdmin() ? `
         <div class="profile-admin-actions">
-          <button class="primary-btn" id="profileAddCompletionBtn">ADD COMPLETION</button>
-          <button class="secondary-btn" id="profileEditPlayerBtn">EDIT PLAYER</button>
+          <button class="primary-btn" id="profileAddCompletionBtn">
+            ADD COMPLETIONS
+          </button>
+          <button class="secondary-btn" id="profileEditPlayerBtn">
+            EDIT PLAYER
+          </button>
         </div>
 
         <div id="profileAddCompletionArea" class="hidden">
           <form id="profileAddCompletionForm">
-            <label for="profileElementSelect">ELEMENT</label>
-            <select id="profileElementSelect" required>
-              <option value="">Select element</option>
+            <label for="profileElementSelect">
+              SELECT ELEMENTS (MULTIPLE)
+            </label>
 
+            <select
+              id="profileElementSelect"
+              multiple
+              size="12"
+              required
+              style="width:100%;min-height:260px;"
+            >
               ${listOrder.map(type => {
                 const groupElements = elements
                   .filter(element => element.list_type === type)
@@ -1182,19 +1154,14 @@ document.addEventListener("DOMContentLoaded", () => {
                     const rankA = Number(a.rank_position);
                     const rankB = Number(b.rank_position);
 
-                    const validA = Number.isFinite(rankA);
-                    const validB = Number.isFinite(rankB);
-
-                    if (validA && validB && rankA !== rankB) {
+                    if (Number.isFinite(rankA) && Number.isFinite(rankB) && rankA !== rankB) {
                       return rankA - rankB;
                     }
 
-                    if (validA && !validB) return -1;
-                    if (!validA && validB) return 1;
+                    if (Number.isFinite(rankA) && !Number.isFinite(rankB)) return -1;
+                    if (!Number.isFinite(rankA) && Number.isFinite(rankB)) return 1;
 
-                    return String(a.name || "").localeCompare(
-                      String(b.name || "")
-                    );
+                    return String(a.name || "").localeCompare(String(b.name || ""));
                   });
 
                 if (!groupElements.length) return "";
@@ -1211,13 +1178,26 @@ document.addEventListener("DOMContentLoaded", () => {
                   </optgroup>
                 `;
               }).join("")}
-
             </select>
 
-            <label for="profileCompletionVideo">VIDEO URL (OPTIONAL)</label>
-            <input type="url" id="profileCompletionVideo" placeholder="https://...">
+            <p style="font-size:12px;opacity:0.7;margin-top:8px;">
+              Select multiple elements at once.
+            </p>
 
-            <button class="primary-btn" type="submit">SAVE COMPLETION</button>
+            <label for="profileCompletionVideo">
+              VIDEO URL (OPTIONAL — SAME FOR ALL)
+            </label>
+
+            <input
+              type="url"
+              id="profileCompletionVideo"
+              placeholder="https://..."
+            >
+
+            <button class="primary-btn" type="submit">
+              ADD SELECTED COMPLETIONS
+            </button>
+
             <p id="profileCompletionMessage"></p>
           </form>
         </div>
@@ -1233,61 +1213,90 @@ document.addEventListener("DOMContentLoaded", () => {
         openEditPlayer(currentProfilePlayer);
       });
 
-      // ADD COMPLETION
+      // BULK ADD COMPLETIONS
 
       $("profileAddCompletionForm").addEventListener("submit", async event => {
         event.preventDefault();
         if (!isAdmin()) return;
 
-        const elementId = $("profileElementSelect").value;
+        const selectedIds = Array.from(
+          $("profileElementSelect").selectedOptions
+        ).map(option => option.value);
+
         const videoUrl = $("profileCompletionVideo").value.trim();
 
-        if (!elementId) {
-          message("profileCompletionMessage", "Select an element.");
+        if (!selectedIds.length) {
+          message("profileCompletionMessage", "Select at least one element.");
           return;
         }
 
         if (videoUrl && !safeVideoUrl(videoUrl)) {
-          message("profileCompletionMessage", "Please enter a valid HTTP or HTTPS URL.");
+          message(
+            "profileCompletionMessage",
+            "Please enter a valid HTTP or HTTPS URL."
+          );
           return;
         }
 
-        const alreadyCompleted = completionData.some(c =>
-          String(c.element_id) === String(elementId)
+        const uniqueSelectedIds = [...new Set(selectedIds.map(String))];
+
+        const alreadyCompletedIds = new Set(
+          completionData.map(c => String(c.element_id))
         );
 
-        if (alreadyCompleted) {
-          message("profileCompletionMessage", "This completion is already recorded.");
+        const newIds = uniqueSelectedIds.filter(id =>
+          !alreadyCompletedIds.has(id)
+        );
+
+        if (!newIds.length) {
+          message(
+            "profileCompletionMessage",
+            "All selected elements are already recorded."
+          );
           return;
         }
 
-        const element = elements.find(e => String(e.id) === String(elementId));
+        const selectedElements = elements.filter(element =>
+          newIds.includes(String(element.id))
+        );
 
-        if (!element) {
-          message("profileCompletionMessage", "Element could not be found.");
+        if (selectedElements.length !== newIds.length) {
+          message(
+            "profileCompletionMessage",
+            "Some selected elements could not be found."
+          );
           return;
         }
 
-        const earnedPoints = Number(element.points || 0);
-        const oldPoints = Number(player.points || 0);
-        const newPoints = oldPoints + earnedPoints;
+        const earnedPoints = selectedElements.reduce(
+          (sum, element) => sum + Number(element.points || 0),
+          0
+        );
+
+        const newPoints = Number(player.points || 0) + earnedPoints;
+
+        const completionRecords = selectedElements.map(element => ({
+          player_id: player.id,
+          element_id: element.id,
+          video_url: videoUrl || null
+        }));
 
         const submitButton = $("profileAddCompletionForm")
           .querySelector('button[type="submit"]');
 
         submitButton.disabled = true;
-        message("profileCompletionMessage", "Saving completion and points...");
+
+        message(
+          "profileCompletionMessage",
+          `Saving ${completionRecords.length} completions...`
+        );
 
         try {
-          const { data: insertedCompletion, error: insertError } = await supabase
-            .from("noomi_player_completions")
-            .insert({
-              player_id: player.id,
-              element_id: elementId,
-              video_url: videoUrl || null
-            })
-            .select()
-            .single();
+          const { data: insertedCompletions, error: insertError } =
+            await supabase
+              .from("noomi_player_completions")
+              .insert(completionRecords)
+              .select();
 
           if (insertError) throw insertError;
 
@@ -1297,23 +1306,36 @@ document.addEventListener("DOMContentLoaded", () => {
             .eq("id", player.id);
 
           if (pointsError) {
-            await supabase
-              .from("noomi_player_completions")
-              .delete()
-              .eq("id", insertedCompletion.id);
+            if (insertedCompletions?.length) {
+              const insertedIds = insertedCompletions.map(c => c.id);
+
+              await supabase
+                .from("noomi_player_completions")
+                .delete()
+                .in("id", insertedIds);
+            }
 
             throw pointsError;
           }
 
-          message("profileCompletionMessage", `Completion added! +${earnedPoints} points.`);
+          message(
+            "profileCompletionMessage",
+            `Successfully added ${selectedElements.length} completions! +${earnedPoints} points.`
+          );
+
           await loadData();
 
-          const refreshedPlayer = players.find(p => String(p.id) === String(player.id));
-          if (refreshedPlayer) await openPlayerProfile(refreshedPlayer);
+          const refreshedPlayer = players.find(
+            p => String(p.id) === String(player.id)
+          );
+
+          if (refreshedPlayer) {
+            await openPlayerProfile(refreshedPlayer);
+          }
         } catch (error) {
           message("profileCompletionMessage", "Error: " + error.message);
         } finally {
-          submitButton.disabled = false;
+          if (submitButton.isConnected) submitButton.disabled = false;
         }
       });
 
@@ -1324,6 +1346,7 @@ document.addEventListener("DOMContentLoaded", () => {
           if (!isAdmin()) return;
 
           const completionId = button.dataset.completionId;
+
           const completion = completionData.find(c =>
             String(c.id) === String(completionId)
           );
@@ -1378,13 +1401,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
             await loadData();
 
-            const refreshedPlayer = players.find(p => String(p.id) === String(player.id));
+            const refreshedPlayer = players.find(
+              p => String(p.id) === String(player.id)
+            );
+
             if (refreshedPlayer) await openPlayerProfile(refreshedPlayer);
           } catch (error) {
             alert("Error: " + error.message);
             await loadData();
 
-            const refreshedPlayer = players.find(p => String(p.id) === String(player.id));
+            const refreshedPlayer = players.find(
+              p => String(p.id) === String(player.id)
+            );
+
             if (refreshedPlayer) await openPlayerProfile(refreshedPlayer);
           } finally {
             button.disabled = false;
@@ -1392,6 +1421,85 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       });
     }
+  }
+
+  // ==========================================
+  // ELEMENT INFORMATION PROFILE
+  // ==========================================
+
+  function openElementProfile(element) {
+    const videoUrl = safeVideoUrl(element.video_url);
+
+    $("profileContent").innerHTML = `
+      <div class="profile-header">
+        <h2>${escapeHTML(element.name)}</h2>
+        <p>${escapeHTML(listNames[element.list_type] || element.list_type || "")}</p>
+      </div>
+
+      <div class="profile-stats">
+        <div class="profile-stat-box">
+          <label>POINTS</label>
+          <strong>${Number(element.points || 0)}</strong>
+        </div>
+
+        <div class="profile-stat-box">
+          <label>TIER</label>
+          <strong>${escapeHTML(element.tier || "-")}</strong>
+        </div>
+
+        <div class="profile-stat-box">
+          <label>RANK</label>
+          <strong>${escapeHTML(element.rank_position ?? "-")}</strong>
+        </div>
+      </div>
+
+      <div class="profile-elements-section">
+        <h3>ELEMENT INFORMATION</h3>
+
+        <div class="completed-group">
+          <p><strong>CREATOR</strong></p>
+          <p>${escapeHTML(element.creator || "-")}</p>
+        </div>
+
+        <div class="completed-group">
+          <p><strong>COLLABORATION</strong></p>
+          <p>${escapeHTML(element.collaboration || "-")}</p>
+        </div>
+
+        <div class="completed-group">
+          <p><strong>CONTACT</strong></p>
+          <p>${escapeHTML(element.contact || "-")}</p>
+        </div>
+
+        <div class="completed-group">
+          <p><strong>DESCRIPTION</strong></p>
+          <p>${escapeHTML(element.description || "-")}</p>
+        </div>
+
+        ${videoUrl ? `
+          <div class="completed-group">
+            <p><strong>VIDEO</strong></p>
+            <p>
+              <a href="${escapeHTML(videoUrl)}"
+                 target="_blank"
+                 rel="noopener noreferrer">
+                 OPEN VIDEO
+              </a>
+            </p>
+          </div>
+        ` : ""}
+      </div>
+
+      <button class="secondary-btn" id="elementProfileBackBtn">
+        CLOSE
+      </button>
+    `;
+
+    openModal("profileModal");
+
+    $("elementProfileBackBtn").addEventListener("click", () => {
+      closeModal("profileModal");
+    });
   }
 
   // ==========================================
@@ -1449,6 +1557,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       clearSkinPreview("editPlayerSkin", "editPlayerSkinPreview");
       closeModal("editPlayerModal");
+
       await loadData();
 
       const updatedPlayer = players.find(p => String(p.id) === String(id));
@@ -1468,8 +1577,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const id = $("editPlayerId").value;
     const player = players.find(p => String(p.id) === String(id));
 
-    if (!player) return;
-    if (!confirm(`Delete ${player.name}?`)) return;
+    if (!player || !confirm(`Delete ${player.name}?`)) return;
 
     const { error } = await supabase
       .from("noomi_players")
@@ -1484,11 +1592,12 @@ document.addEventListener("DOMContentLoaded", () => {
     closeModal("editPlayerModal");
     closeModal("profileModal");
     currentProfilePlayer = null;
+
     await loadData();
   });
 
   // ==========================================
-  // PLAYER SEARCH AND SORT
+  // SEARCH / SORT PLAYERS
   // ==========================================
 
   $("search").addEventListener("input", renderPlayers);
@@ -1525,12 +1634,13 @@ document.addEventListener("DOMContentLoaded", () => {
       data.sort((a, b) => {
         const rankA = Number(a.rank_position);
         const rankB = Number(b.rank_position);
-        const validA = Number.isFinite(rankA);
-        const validB = Number.isFinite(rankB);
 
-        if (validA && validB && rankA !== rankB) return rankA - rankB;
-        if (validA && !validB) return -1;
-        if (!validA && validB) return 1;
+        if (Number.isFinite(rankA) && Number.isFinite(rankB) && rankA !== rankB) {
+          return rankA - rankB;
+        }
+
+        if (Number.isFinite(rankA) && !Number.isFinite(rankB)) return -1;
+        if (!Number.isFinite(rankA) && Number.isFinite(rankB)) return 1;
 
         return String(a.name || "").localeCompare(String(b.name || ""));
       });
@@ -1549,7 +1659,15 @@ document.addEventListener("DOMContentLoaded", () => {
       return `
         <tr>
           <td>${index + 1}</td>
-          <td class="name-cell">${elementName}</td>
+          <td class="name-cell">
+            ${elementName}
+            <button
+              type="button"
+              class="element-info-btn"
+              data-element-id="${escapeHTML(element.id)}"
+              title="Element information"
+            >INFO</button>
+          </td>
           <td>${escapeHTML(element.creator || "-")}</td>
           <td>${Number(element.points || 0)}</td>
           <td>${escapeHTML(element.tier || "-")}</td>
@@ -1579,6 +1697,22 @@ document.addEventListener("DOMContentLoaded", () => {
 
   $("elementSearch").addEventListener("input", renderElements);
   $("elementSort").addEventListener("change", renderElements);
+
+  // ==========================================
+  // ELEMENT INFO BUTTON
+  // ==========================================
+
+  $("elementTable").addEventListener("click", event => {
+    const infoButton = event.target.closest(".element-info-btn");
+
+    if (!infoButton) return;
+
+    const element = elements.find(
+      e => String(e.id) === String(infoButton.dataset.elementId)
+    );
+
+    if (element) openElementProfile(element);
+  });
 
   // ==========================================
   // DELETE ELEMENT
@@ -1654,6 +1788,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderSwapPlayerOptions();
     renderSwapElementOptions();
     openModal("adminModal");
+
     await loadAdminSubmissions();
   });
 
@@ -1721,7 +1856,11 @@ document.addEventListener("DOMContentLoaded", () => {
       $("addPlayerForm").reset();
       clearSkinPreview("adminPlayerSkin", "adminPlayerSkinPreview");
 
-      message("adminPlayerMessage", "Player added successfully! Added to the end of the ranking.");
+      message(
+        "adminPlayerMessage",
+        "Player added successfully! Added to the end of the ranking."
+      );
+
       await loadData();
     } catch (error) {
       message("adminPlayerMessage", error.message);
@@ -1730,7 +1869,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // ==========================================
-  // ADD ELEMENT
+  // ADD ELEMENT (NEW FIELDS)
   // ==========================================
 
   $("addElementForm").addEventListener("submit", async event => {
@@ -1749,7 +1888,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const videoUrl = rawVideoUrl ? safeVideoUrl(rawVideoUrl) : null;
 
     if (rawVideoUrl && !videoUrl) {
-      message("adminElementMessage", "Please enter a valid HTTP or HTTPS URL.");
+      message(
+        "adminElementMessage",
+        "Please enter a valid HTTP or HTTPS URL."
+      );
       return;
     }
 
@@ -1766,7 +1908,12 @@ document.addEventListener("DOMContentLoaded", () => {
       points: Number($("adminElementPoints").value),
       tier: $("adminElementTier").value.trim(),
       rank_position: nextRank,
-      video_url: videoUrl
+      video_url: videoUrl,
+
+      // NEW FIELDS
+      collaboration: $("adminElementCollaboration")?.value.trim() || "",
+      contact: $("adminElementContact")?.value.trim() || "",
+      description: $("adminElementDescription")?.value.trim() || ""
     };
 
     message("adminElementMessage", "Adding element...");
@@ -1778,13 +1925,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (error) throw error;
 
-      // Fetch the newly inserted element into local data.
       await loadData();
-
-      // Automatically recalculate the selected list's ranking by points.
       await syncElementRankByPoints(selectedType);
-
-      // Fetch the updated ranking from Supabase.
       await loadData();
 
       $("addElementForm").reset();
@@ -1796,7 +1938,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
       $("elementsTab").click();
       selectElementList(selectedType);
-
     } catch (error) {
       message("adminElementMessage", "Error: " + error.message);
       await loadData();
@@ -1887,7 +2028,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==========================================
-  // SUBMIT A RECORD
+  // SUBMIT RECORD
   // ==========================================
 
   $("submitRecordBtn").addEventListener("click", () => {
