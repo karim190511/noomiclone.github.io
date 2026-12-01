@@ -990,3 +990,13 @@ a:visited {
   color: #79bfff !important;
   text-decoration: underline;
 }
+
+/* INFO button */
+.element-info-btn {
+    color: #a78bfa !important;
+}
+
+/* Delete completion cross */
+.profile-delete-completion {
+    color: #ff6b6b !important;
+}
