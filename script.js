@@ -4,7 +4,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // ==========================================
 
   const SUPABASE_URL = "https://tfrzzhswlnmtjsnyomqk.supabase.co";
-  const SUPABASE_KEY = "sb_publishable_Xlbgc2KzoELblAov_BOkCA_wacCGPZz";
+  const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRmcnp6aHN3bG5tdGpzbnlvbXFrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NzgzNjAsImV4cCI6MjExMTQ1NDM2MH0.r3cX_TihWqW-A3Y5ZfWE4MfLkVAETBtsKzIYV-6WE1U";
 
   const SKIN_BUCKET = "player-skins";
   const MAX_SKIN_SIZE = 5 * 1024 * 1024;
