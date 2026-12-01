@@ -1022,6 +1022,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const completionData = completions || [];
+
+    // ELEMENTS ALREADY COMPLETED
+    const completedElementIds = new Set(
+      completionData.map(c => String(c.element_id))
+    );
+
     const elementIds = completionData.map(c => c.element_id);
     let completedElements = [];
 
@@ -1154,7 +1160,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     const rankA = Number(a.rank_position);
                     const rankB = Number(b.rank_position);
 
-                    if (Number.isFinite(rankA) && Number.isFinite(rankB) && rankA !== rankB) {
+                    if (
+                      Number.isFinite(rankA) &&
+                      Number.isFinite(rankB) &&
+                      rankA !== rankB
+                    ) {
                       return rankA - rankB;
                     }
 
@@ -1168,20 +1178,30 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 return `
                   <optgroup label="${escapeHTML(listNames[type])}">
-                    ${groupElements.map(element => `
-                      <option value="${escapeHTML(element.id)}">
-                        ${escapeHTML(element.name)}
-                        — ${escapeHTML(element.tier || "-")}
-                        — ${Number(element.points || 0)} pts
-                      </option>
-                    `).join("")}
+                    ${groupElements.map(element => {
+                      const alreadyAdded = completedElementIds.has(
+                        String(element.id)
+                      );
+
+                      return `
+                        <option
+                          value="${escapeHTML(element.id)}"
+                          ${alreadyAdded ? "disabled" : ""}
+                        >
+                          ${alreadyAdded ? "✓ ADDED" : "+ NOT COMPLETED"}
+                          — ${escapeHTML(element.name)}
+                          — ${escapeHTML(element.tier || "-")}
+                          — ${Number(element.points || 0)} pts
+                        </option>
+                      `;
+                    }).join("")}
                   </optgroup>
                 `;
               }).join("")}
             </select>
 
             <p style="font-size:12px;opacity:0.7;margin-top:8px;">
-              Select multiple elements at once.
+              ✓ ADDED = already recorded. + NOT COMPLETED = available to add.
             </p>
 
             <label for="profileCompletionVideo">
