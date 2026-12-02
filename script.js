@@ -2446,46 +2446,418 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!isAdmin()) return;
 
     const container = $("adminSubmissionsList");
-
     if (!container) return;
 
-    container.innerHTML = `<p class="empty-state">Loading...</p>`;
+    container.innerHTML = `<p class="empty-state">Loading submissions...</p>`;
 
-    const {
-      data: submissions,
-      error
-    } = await supabase
+    // Attach click handler only once
+    if (!container.dataset.moderationReady) {
+      container.dataset.moderationReady = "true";
+
+      container.addEventListener("click", async event => {
+        const button = event.target.closest(
+          ".accept-submission-btn, .reject-submission-btn"
+        );
+
+        if (!button || !isAdmin()) return;
+
+        const submissionId = button.dataset.submissionId;
+        const newStatus = button.classList.contains("accept-submission-btn")
+          ? "accepted"
+          : "rejected";
+
+        if (!submissionId) return;
+
+        if (
+          newStatus === "rejected" &&
+          !confirm("Are you sure you want to reject this submission?")
+        ) {
+          return;
+        }
+
+        button.disabled = true;
+        button.textContent = "SAVING...";
+
+        try {
+          const { error } = await supabase
+            .from("noomi_submissions")
+            .update({ status: newStatus })
+            .eq("id", submissionId);
+
+          if (error) throw error;
+
+          await loadAdminSubmissions();
+
+        } catch (error) {
+          console.error("Submission moderation error:", error);
+          alert("Could not update submission: " + error.message);
+          await loadAdminSubmissions();
+        }
+      });
+    }
+
+    const { data: submissionData, error } = await supabase
       .from("noomi_submissions")
       .select("*")
       .order("created_at", { ascending: false });
 
     if (error) {
       console.error("Error loading submissions:", error);
-      container.innerHTML =
-        `<p class="empty-state">Failed to load submissions: ${escapeHTML(error.message)}</p>`;
-      return;
-    }
 
-    if (!submissions || submissions.length === 0) {
-      container.innerHTML =
-        `<p class="empty-state">No submissions yet.</p>`;
-      return;
-    }
-
-    container.innerHTML = submissions.map(submission => {
-      const details = Object.entries(submission)
-        .map(([key, value]) => `
-          <p><strong>${escapeHTML(String(key))}:</strong>
-          ${escapeHTML(String(value ?? ""))}</p>
-        `)
-        .join("");
-
-      return `
-        <div class="submission-card">
-          ${details}
-        </div>
+      container.innerHTML = `
+        <p class="empty-state">
+          Failed to load submissions: ${escapeHTML(error.message)}
+        </p>
       `;
-    }).join("");
+      return;
+    }
+
+    submissions = submissionData || [];
+
+    if (!submissions.length) {
+      container.innerHTML = `
+        <p class="empty-state">No submissions yet.</p>
+      `;
+      return;
+    }
+
+    const pendingCount = submissions.filter(
+      item => (item.status || "pending").toLowerCase() === "pending"
+    ).length;
+
+    container.innerHTML = `
+      <div class="submissions-summary">
+        <h3>SUBMISSIONS</h3>
+        <p>
+          TOTAL: ${submissions.length}
+          <span style="margin-left:12px;">
+            PENDING: ${pendingCount}
+          </span>
+        </p>
+      </div>
+
+      ${submissions.map(submission => {
+        const status = String(
+          submission.status || "pending"
+        ).toLowerCase();
+
+        const username = submission.username || "Unknown player";
+
+        const elementName =
+          submission.element_name ||
+          submission.element ||
+          "Unknown element";
+
+        const videoUrl = safeVideoUrl(
+          submission.video_url || submission.tiktok
+        );
+
+        const createdAt = submission.created_at;
+        const relativeTime = timeAgo(createdAt);
+
+        const fullDate = createdAt
+          ? new Date(createdAt).toLocaleString()
+          : "Unknown date";
+
+        const statusLabel = {
+          pending: "PENDING",
+          accepted: "ACCEPTED",
+          rejected: "REJECTED"
+        }[status] || status.toUpperCase();
+
+        return `
+          <div class="submission-card">
+
+            <div class="submission-header">
+              <div>
+                <strong>${escapeHTML(username)}</strong>
+                <p style="opacity:0.65;font-size:12px;margin-top:5px;">
+                  ${escapeHTML(relativeTime)}
+                </p>
+              </div>
+
+              <span class="submission-status submission-status-${escapeHTML(status)}">
+                ${escapeHTML(statusLabel)}
+              </span>
+            </div>
+
+            <div class="submission-details">
+
+              <p>
+                <strong>ELEMENT:</strong>
+                ${escapeHTML(elementName)}
+              </p>
+
+              <p>
+                <strong>VIDEO:</strong>
+                ${
+                  videoUrl
+                    ? `<a href="${escapeHTML(videoUrl)}"
+                         target="_blank"
+                         rel="noopener noreferrer">
+                         OPEN TIKTOK VIDEO
+                       </a>`
+                    : "No video link"
+                }
+              </p>
+
+              <p>
+                <strong>NOTES:</strong>
+                ${escapeHTML(submission.notes || "No notes")}
+              </p>
+
+              <p>
+                <strong>SUBMITTED:</strong>
+                ${escapeHTML(relativeTime)}
+              </p>
+
+              <p style="font-size:11px;opacity:0.5;">
+                ${escapeHTML(fullDate)}
+              </p>
+
+            </div>
+
+            ${
+              status === "pending"
+                ? `
+                  <div class="submission-actions">
+
+                    <button
+                      type="button"
+                      class="primary-btn accept-submission-btn"
+                      data-submission-id="${escapeHTML(submission.id)}"
+                    >
+                      ACCEPT
+                    </button>
+
+                    <button
+                      type="button"
+                      class="danger-btn reject-submission-btn"
+                      data-submission-id="${escapeHTML(submission.id)}"
+                    >
+                      REJECT
+                    </button>
+
+                  </div>
+                `
+                : ""
+            }
+
+          </div>
+        `;
+      }).join("")}
+    `;
+  }
+  
+  // ==========================================
+  // SUBMISSIONS MODERATION
+  // ==========================================
+
+  async function loadAdminSubmissions() {
+    if (!isAdmin()) return;
+
+    const container = $("adminSubmissionsList");
+    if (!container) return;
+
+    container.innerHTML = `<p class="empty-state">Loading submissions...</p>`;
+
+    // Attach click handler only once
+    if (!container.dataset.moderationReady) {
+      container.dataset.moderationReady = "true";
+
+      container.addEventListener("click", async event => {
+        const button = event.target.closest(
+          ".accept-submission-btn, .reject-submission-btn"
+        );
+
+        if (!button || !isAdmin()) return;
+
+        const submissionId = button.dataset.submissionId;
+        const newStatus = button.classList.contains("accept-submission-btn")
+          ? "accepted"
+          : "rejected";
+
+        if (!submissionId) return;
+
+        if (
+          newStatus === "rejected" &&
+          !confirm("Are you sure you want to reject this submission?")
+        ) {
+          return;
+        }
+
+        button.disabled = true;
+        button.textContent = "SAVING...";
+
+        try {
+          const { error } = await supabase
+            .from("noomi_submissions")
+            .update({ status: newStatus })
+            .eq("id", submissionId);
+
+          if (error) throw error;
+
+          await loadAdminSubmissions();
+
+        } catch (error) {
+          console.error("Submission moderation error:", error);
+          alert("Could not update submission: " + error.message);
+          await loadAdminSubmissions();
+        }
+      });
+    }
+
+    const { data: submissionData, error } = await supabase
+      .from("noomi_submissions")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Error loading submissions:", error);
+
+      container.innerHTML = `
+        <p class="empty-state">
+          Failed to load submissions: ${escapeHTML(error.message)}
+        </p>
+      `;
+      return;
+    }
+
+    submissions = submissionData || [];
+
+    if (!submissions.length) {
+      container.innerHTML = `
+        <p class="empty-state">No submissions yet.</p>
+      `;
+      return;
+    }
+
+    const pendingCount = submissions.filter(
+      item => (item.status || "pending").toLowerCase() === "pending"
+    ).length;
+
+    container.innerHTML = `
+      <div class="submissions-summary">
+        <h3>SUBMISSIONS</h3>
+        <p>
+          TOTAL: ${submissions.length}
+          <span style="margin-left:12px;">
+            PENDING: ${pendingCount}
+          </span>
+        </p>
+      </div>
+
+      ${submissions.map(submission => {
+        const status = String(
+          submission.status || "pending"
+        ).toLowerCase();
+
+        const username = submission.username || "Unknown player";
+
+        const elementName =
+          submission.element_name ||
+          submission.element ||
+          "Unknown element";
+
+        const videoUrl = safeVideoUrl(
+          submission.video_url || submission.tiktok
+        );
+
+        const createdAt = submission.created_at;
+        const relativeTime = timeAgo(createdAt);
+
+        const fullDate = createdAt
+          ? new Date(createdAt).toLocaleString()
+          : "Unknown date";
+
+        const statusLabel = {
+          pending: "PENDING",
+          accepted: "ACCEPTED",
+          rejected: "REJECTED"
+        }[status] || status.toUpperCase();
+
+        return `
+          <div class="submission-card">
+
+            <div class="submission-header">
+              <div>
+                <strong>${escapeHTML(username)}</strong>
+                <p style="opacity:0.65;font-size:12px;margin-top:5px;">
+                  ${escapeHTML(relativeTime)}
+                </p>
+              </div>
+
+              <span class="submission-status submission-status-${escapeHTML(status)}">
+                ${escapeHTML(statusLabel)}
+              </span>
+            </div>
+
+            <div class="submission-details">
+
+              <p>
+                <strong>ELEMENT:</strong>
+                ${escapeHTML(elementName)}
+              </p>
+
+              <p>
+                <strong>VIDEO:</strong>
+                ${
+                  videoUrl
+                    ? `<a href="${escapeHTML(videoUrl)}"
+                         target="_blank"
+                         rel="noopener noreferrer">
+                         OPEN TIKTOK VIDEO
+                       </a>`
+                    : "No video link"
+                }
+              </p>
+
+              <p>
+                <strong>NOTES:</strong>
+                ${escapeHTML(submission.notes || "No notes")}
+              </p>
+
+              <p>
+                <strong>SUBMITTED:</strong>
+                ${escapeHTML(relativeTime)}
+              </p>
+
+              <p style="font-size:11px;opacity:0.5;">
+                ${escapeHTML(fullDate)}
+              </p>
+
+            </div>
+
+            ${
+              status === "pending"
+                ? `
+                  <div class="submission-actions">
+
+                    <button
+                      type="button"
+                      class="primary-btn accept-submission-btn"
+                      data-submission-id="${escapeHTML(submission.id)}"
+                    >
+                      ACCEPT
+                    </button>
+
+                    <button
+                      type="button"
+                      class="danger-btn reject-submission-btn"
+                      data-submission-id="${escapeHTML(submission.id)}"
+                    >
+                      REJECT
+                    </button>
+
+                  </div>
+                `
+                : ""
+            }
+
+          </div>
+        `;
+      }).join("")}
+    `;
   }
 
   // ==========================================
@@ -2515,4 +2887,3 @@ document.addEventListener("DOMContentLoaded", () => {
   initializeApp();
 
 });
-                          
