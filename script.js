@@ -128,6 +128,120 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  // Validate TikTok profile URL (not a video URL)
+
+  function safeTikTokProfileUrl(value) {
+    if (!value) return null;
+
+    try {
+      let input = String(value).trim();
+
+      if (!/^https?:\/\//i.test(input)) {
+        input = "https://" + input;
+      }
+
+      const url = new URL(input);
+
+      if (!["https:", "http:"].includes(url.protocol)) {
+        return null;
+      }
+
+      const host = url.hostname.toLowerCase();
+
+      if (
+        host !== "tiktok.com" &&
+        host !== "www.tiktok.com" &&
+        host !== "m.tiktok.com"
+      ) {
+        return null;
+      }
+
+      if (!/^\/@[\w.-]+\/?$/.test(url.pathname)) {
+        return null;
+      }
+
+      return `https://www.tiktok.com${url.pathname.replace(/\/$/, "")}`;
+    } catch {
+      return null;
+    }
+  }
+
+  // Automatically create a player row for a registered account.
+  // Existing player rows are not duplicated.
+
+  async function ensurePlayerProfile(user) {
+    if (!user) return null;
+
+    const { data: existing, error: findError } = await supabase
+      .from("noomi_players")
+      .select("*")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (findError) {
+      console.error("Player profile lookup error:", findError);
+      throw findError;
+    }
+
+    if (existing) return existing;
+
+    const username = String(
+      user.user_metadata?.username ||
+      user.email?.split("@")[0] ||
+      "Player"
+    ).trim();
+
+    const tiktokUrl = safeTikTokProfileUrl(
+      user.user_metadata?.tiktok_url
+    );
+
+    const { data: lastPlayer, error: rankError } = await supabase
+      .from("noomi_players")
+      .select("rank_position")
+      .order("rank_position", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (rankError) {
+      console.error("Player rank lookup error:", rankError);
+      throw rankError;
+    }
+
+    const nextRank = Number(lastPlayer?.rank_position || 0) + 1;
+
+    const { data: newPlayer, error: insertError } = await supabase
+      .from("noomi_players")
+      .insert({
+        user_id: user.id,
+        name: username,
+        tiktok_url: tiktokUrl,
+        points: 0,
+        first: 0,
+        hardest: "",
+        rank_position: nextRank
+      })
+      .select()
+      .single();
+
+    if (insertError) {
+      // Another auth event may have created the same player simultaneously.
+      if (insertError.code === "23505") {
+        const { data: duplicate } = await supabase
+          .from("noomi_players")
+          .select("*")
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+        if (duplicate) return duplicate;
+      }
+
+      console.error("Automatic player creation error:", insertError);
+      throw insertError;
+    }
+
+    return newPlayer;
+  }
+
   // Relative submission time
 
   function timeAgo(date) {
@@ -720,6 +834,40 @@ document.addEventListener("DOMContentLoaded", () => {
   // AUTH
   // ==========================================
 
+  // Create the TikTok input dynamically, so HTML does not need editing.
+
+  function setupTikTokSignupField() {
+    if ($("authTiktok")) return;
+
+    const usernameInput = $("authUsername");
+    if (!usernameInput) return;
+
+    const wrapper = document.createElement("div");
+    wrapper.id = "authTiktokWrapper";
+    wrapper.style.marginTop = "12px";
+
+    const label = document.createElement("label");
+    label.htmlFor = "authTiktok";
+    label.textContent = "TikTok profile URL";
+    label.style.display = "block";
+    label.style.marginBottom = "6px";
+
+    const input = document.createElement("input");
+    input.id = "authTiktok";
+    input.type = "url";
+    input.placeholder = "https://www.tiktok.com/@username";
+    input.autocomplete = "url";
+    input.style.width = "100%";
+    input.required = true;
+
+    wrapper.appendChild(label);
+    wrapper.appendChild(input);
+
+    usernameInput.insertAdjacentElement("afterend", wrapper);
+  }
+
+  setupTikTokSignupField();
+
   function updateAccountUI() {
     $("adminPanelBtn").classList.toggle("hidden", !isAdmin());
 
@@ -737,6 +885,8 @@ document.addEventListener("DOMContentLoaded", () => {
   function openAuthForm(type) {
     authMode = type;
 
+    setupTikTokSignupField();
+
     $("authTitle").textContent = type === "signup" ? "CREATE ACCOUNT" : "SIGN IN";
     $("authSubmitBtn").textContent = type === "signup" ? "CREATE ACCOUNT" : "SIGN IN";
 
@@ -745,6 +895,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     $("authUsername").classList.toggle("hidden", type !== "signup");
     $("authUsername").required = type === "signup";
+
+    $("authTiktokWrapper").classList.toggle("hidden", type !== "signup");
+    $("authTiktok").required = type === "signup";
 
     $("authSwitchText").textContent = type === "signup"
       ? "Already have an account?"
@@ -790,34 +943,69 @@ document.addEventListener("DOMContentLoaded", () => {
 
     try {
       if (authMode === "signup") {
+        const rawTikTokUrl = $("authTiktok").value.trim();
+        const tiktokUrl = safeTikTokProfileUrl(rawTikTokUrl);
+
         if (!username) {
           message("authMessage", "Please enter a username.");
           return;
         }
 
-        const { error } = await supabase.auth.signUp({
+        if (!rawTikTokUrl || !tiktokUrl) {
+          message(
+            "authMessage",
+            "Please enter a valid TikTok profile URL, for example: https://www.tiktok.com/@username"
+          );
+          return;
+        }
+
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
-          options: { data: { username } }
+          options: {
+            data: {
+              username,
+              tiktok_url: tiktokUrl
+            }
+          }
         });
 
         if (error) throw error;
 
-        message(
-          "authMessage",
-          "Account created. Check your email if verification is required."
-        );
+        // If email confirmation is disabled, a session is returned
+        // and the player is created immediately.
+        if (data?.session?.user) {
+          currentUser = data.session.user;
+          await ensurePlayerProfile(currentUser);
+          await loadData();
+          updateAccountUI();
+          closeModal("authModal");
+
+          alert("Account created! Your player profile has been added to Player Rankings.");
+        } else {
+          message(
+            "authMessage",
+            "Account created! Verify your email, then sign in. Your player profile will be added automatically."
+          );
+        }
       } else {
-        const { error } = await supabase.auth.signInWithPassword({
+        const { data, error } = await supabase.auth.signInWithPassword({
           email,
           password
         });
 
         if (error) throw error;
 
+        currentUser = data.user;
+
+        await ensurePlayerProfile(currentUser);
+        await loadData();
+        updateAccountUI();
+
         closeModal("authModal");
       }
     } catch (error) {
+      console.error("Authentication error:", error);
       message("authMessage", error.message);
     }
   });
@@ -830,10 +1018,15 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
+    currentUser = null;
+    updateAccountUI();
+
     closeModal("mySubmissionsModal");
     closeModal("adminModal");
     closeModal("profileModal");
     closeModal("editPlayerModal");
+
+    await loadData();
   }
 
   $("logoutBtn").addEventListener("click", logout);
@@ -1057,7 +1250,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==========================================
-  // PLAYER PROFILE / COMPLETIONS
+  // PLAYER PROFILE / COMPLETIONS / TIKTOK
   // ==========================================
 
   async function openPlayerProfile(player) {
@@ -1160,6 +1353,55 @@ document.addEventListener("DOMContentLoaded", () => {
       </div>
     `).join("");
 
+    // TikTok link editor is visible to the player who owns this profile
+    // and to administrators.
+
+    const canEditTikTok = Boolean(
+      isAdmin() ||
+      (currentUser && player.user_id &&
+        String(player.user_id) === String(currentUser.id))
+    );
+
+    const tiktokUrl = safeTikTokProfileUrl(player.tiktok_url);
+
+    const tiktokHTML = `
+      <div class="profile-elements-section">
+        <h3>TIKTOK PROFILE</h3>
+
+        ${tiktokUrl
+          ? `<p>
+               <a href="${escapeHTML(tiktokUrl)}"
+                  target="_blank"
+                  rel="noopener noreferrer">
+                  OPEN TIKTOK PROFILE
+               </a>
+             </p>`
+          : `<p class="empty-state">TikTok profile has not been added.</p>`}
+
+        ${canEditTikTok ? `
+          <form id="profileTikTokForm" style="margin-top:12px;">
+            <label for="profileTikTokInput">
+              ${tiktokUrl ? "CHANGE TIKTOK PROFILE URL" : "ADD TIKTOK PROFILE URL"}
+            </label>
+
+            <input
+              type="url"
+              id="profileTikTokInput"
+              value="${escapeHTML(tiktokUrl || "")}"
+              placeholder="https://www.tiktok.com/@username"
+              style="width:100%;"
+            >
+
+            <button class="primary-btn" type="submit" style="margin-top:10px;">
+              SAVE TIKTOK LINK
+            </button>
+
+            <p id="profileTikTokMessage"></p>
+          </form>
+        ` : ""}
+      </div>
+    `;
+
     $("profileContent").innerHTML = `
       <div class="profile-header">
         <h2>${escapeHTML(player.name)}</h2>
@@ -1184,6 +1426,8 @@ document.addEventListener("DOMContentLoaded", () => {
           <strong>${completionData.length}</strong>
         </div>
       </div>
+
+      ${tiktokHTML}
 
       <div class="profile-elements-section">
         <h3>COMPLETED ELEMENTS</h3>
@@ -1285,6 +1529,57 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
       ` : ""}
     `;
+
+    // Save TikTok link
+
+    if (canEditTikTok) {
+      $("profileTikTokForm").addEventListener("submit", async event => {
+        event.preventDefault();
+
+        const rawUrl = $("profileTikTokInput").value.trim();
+        const newUrl = rawUrl ? safeTikTokProfileUrl(rawUrl) : null;
+
+        if (rawUrl && !newUrl) {
+          message(
+            "profileTikTokMessage",
+            "Enter a valid TikTok profile URL, for example: https://www.tiktok.com/@username"
+          );
+          return;
+        }
+
+        message("profileTikTokMessage", "Saving...");
+
+        try {
+          let updateQuery = supabase
+            .from("noomi_players")
+            .update({ tiktok_url: newUrl })
+            .eq("id", player.id);
+
+          // Non-admin users can only update their own player row.
+          if (!isAdmin()) {
+            updateQuery = updateQuery.eq("user_id", currentUser.id);
+          }
+
+          const { error: updateError } = await updateQuery;
+
+          if (updateError) throw updateError;
+
+          player.tiktok_url = newUrl;
+
+          await loadData();
+
+          const updatedPlayer = players.find(
+            p => String(p.id) === String(player.id)
+          );
+
+          if (updatedPlayer) {
+            await openPlayerProfile(updatedPlayer);
+          }
+        } catch (error) {
+          message("profileTikTokMessage", "Error: " + error.message);
+        }
+      });
+    }
 
     if (isAdmin()) {
       $("profileAddCompletionBtn").addEventListener("click", () => {
@@ -1510,6 +1805,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // ==========================================
 
   function openElementProfile(element) {
+    currentProfilePlayer = null;
+
     const videoUrl = safeVideoUrl(element.video_url);
 
     $("profileContent").innerHTML = `
@@ -2020,298 +2317,4 @@ document.addEventListener("DOMContentLoaded", () => {
 
     container.innerHTML = `<p class="empty-state">Loading...</p>`;
 
-    const { data, error } = await supabase
-      .from("noomi_submissions")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      console.error("Admin submissions loading error:", error);
-
-      container.innerHTML = `
-        <p class="empty-state">
-          Could not load submissions: ${escapeHTML(error.message)}
-        </p>
-      `;
-
-      return;
-    }
-
-    submissions = data || [];
-
-    const pending = submissions.filter(s =>
-      String(s.status || "pending").toLowerCase() === "pending"
-    );
-
-    if (!pending.length) {
-      container.innerHTML = `<p class="empty-state">No pending submissions.</p>`;
-      return;
-    }
-
-    container.innerHTML = pending.map(submission => {
-      const videoUrl = safeVideoUrl(
-        submission.video_url || submission.tiktok
-      );
-
-      const submittedBy =
-        submission.username ||
-        submission.user_name ||
-        submission.user_id ||
-        "Unknown";
-
-      return `
-        <article class="admin-submission">
-          <strong>${escapeHTML(
-            submission.element_name ||
-            submission.element ||
-            "Unknown element"
-          )}</strong>
-
-          <p>
-            Submitted by: ${escapeHTML(submittedBy)}
-          </p>
-
-          <p class="submission-time"
-             data-created-at="${escapeHTML(submission.created_at || "")}">
-            Submitted: ${escapeHTML(timeAgo(submission.created_at))}
-          </p>
-
-          <p>${escapeHTML(submission.notes || "")}</p>
-
-          ${videoUrl
-            ? `<a href="${escapeHTML(videoUrl)}"
-                 target="_blank"
-                 rel="noopener">OPEN TIKTOK</a>`
-            : ""}
-
-          <div class="submission-actions">
-            <button class="primary-btn accept-submission"
-              data-id="${escapeHTML(submission.id)}">ACCEPT</button>
-
-            <button class="danger-btn reject-submission"
-              data-id="${escapeHTML(submission.id)}">REJECT</button>
-          </div>
-        </article>
-      `;
-    }).join("");
-
-    container.querySelectorAll(".accept-submission").forEach(button => {
-      button.addEventListener("click", () =>
-        moderateSubmission(button.dataset.id, "accepted")
-      );
-    });
-
-    container.querySelectorAll(".reject-submission").forEach(button => {
-      button.addEventListener("click", () =>
-        moderateSubmission(button.dataset.id, "rejected")
-      );
-    });
-  }
-
-  // Update relative timestamps without reloading submissions
-
-  function updateSubmissionTimes() {
-    document.querySelectorAll(".submission-time[data-created-at]").forEach(item => {
-      const createdAt = item.dataset.createdAt;
-      item.textContent = `Submitted: ${timeAgo(createdAt)}`;
-    });
-  }
-
-  function startSubmissionRefresh() {
-    if (submissionRefreshInterval) {
-      clearInterval(submissionRefreshInterval);
-    }
-
-    submissionRefreshInterval = setInterval(() => {
-      if (
-        $("adminModal") &&
-        !$("adminModal").classList.contains("hidden")
-      ) {
-        updateSubmissionTimes();
-      } else {
-        clearInterval(submissionRefreshInterval);
-        submissionRefreshInterval = null;
-      }
-    }, 30000);
-  }
-
-  async function moderateSubmission(id, status) {
-    if (!isAdmin()) return;
-
-    const { error } = await supabase
-      .from("noomi_submissions")
-      .update({ status })
-      .eq("id", id);
-
-    if (error) {
-      alert(error.message);
-      return;
-    }
-
-    await loadAdminSubmissions();
-  }
-
-  // ==========================================
-  // SUBMIT A RECORD
-  // ==========================================
-
-  const submitRecordBtn = $("submitRecordBtn");
-  const submitRecordForm = $("submitRecordForm");
-
-  if (submitRecordBtn && submitRecordForm) {
-    submitRecordBtn.addEventListener("click", () => {
-      if (!currentUser) {
-        openAuthForm("signin");
-        message("authMessage", "Sign in before submitting a record.");
-        return;
-      }
-
-      message("submissionMessage", "");
-      openModal("submitModal");
-    });
-
-    submitRecordForm.addEventListener("submit", async event => {
-      event.preventDefault();
-
-      try {
-        if (!currentUser) {
-          message("submissionMessage", "Please sign in first.");
-          return;
-        }
-
-        const elementInput = $("submissionElement");
-        const videoInput = $("submissionVideo");
-        const notesInput = $("submissionNotes");
-
-        if (!elementInput || !videoInput || !notesInput) {
-          message("submissionMessage", "Submission form fields are missing.");
-          return;
-        }
-
-        const elementName = elementInput.value.trim();
-        const videoUrl = videoInput.value.trim();
-        const notes = notesInput.value.trim();
-
-        if (!elementName) {
-          message("submissionMessage", "Please enter an element name.");
-          return;
-        }
-
-        if (!videoUrl || !/tiktok\.com/i.test(videoUrl)) {
-          message("submissionMessage", "Please enter a valid TikTok video link.");
-          return;
-        }
-
-        const validVideoUrl = safeVideoUrl(videoUrl);
-
-        if (!validVideoUrl) {
-          message("submissionMessage", "Please enter a valid video URL.");
-          return;
-        }
-
-        message("submissionMessage", "Submitting...");
-
-        const submission = {
-          user_id: currentUser.id,
-          username: getUsername(currentUser),
-
-          element: elementName,
-          element_name: elementName,
-
-          tiktok: validVideoUrl,
-          video_url: validVideoUrl,
-
-          notes: notes,
-          status: "pending"
-        };
-
-        const { data, error } = await supabase
-          .from("noomi_submissions")
-          .insert([submission])
-          .select();
-
-        if (error) {
-          console.error("Submit A Record error:", error);
-          message("submissionMessage", "Submission failed: " + error.message);
-          return;
-        }
-
-        submitRecordForm.reset();
-
-        message(
-          "submissionMessage",
-          "Submitted successfully! Awaiting moderation."
-        );
-
-        console.log("Submission created:", data);
-
-        if (isAdmin()) {
-          await loadAdminSubmissions();
-        }
-      } catch (error) {
-        console.error("Unexpected submission error:", error);
-
-        message(
-          "submissionMessage",
-          "Unexpected error: " + error.message
-        );
-      }
-    });
-  }
-
-  // ==========================================
-  // MODAL CLOSE
-  // ==========================================
-
-  document.querySelectorAll("[data-close]").forEach(button => {
-    button.addEventListener("click", () => {
-      closeModal(button.dataset.close);
-
-      if (button.dataset.close === "adminModal") {
-        if (submissionRefreshInterval) {
-          clearInterval(submissionRefreshInterval);
-          submissionRefreshInterval = null;
-        }
-      }
-    });
-  });
-
-  document.querySelectorAll(".modal").forEach(modal => {
-    modal.addEventListener("click", event => {
-      if (event.target === modal) {
-        modal.classList.add("hidden");
-
-        if (modal.id === "adminModal" && submissionRefreshInterval) {
-          clearInterval(submissionRefreshInterval);
-          submissionRefreshInterval = null;
-        }
-      }
-    });
-  });
-
-  // ==========================================
-  // INITIALIZATION
-  // ==========================================
-
-  async function init() {
-    const { data, error } = await supabase.auth.getSession();
-
-    if (error) console.error("Session error:", error);
-
-    currentUser = data?.session?.user || null;
-    updateAccountUI();
-
-    supabase.auth.onAuthStateChange((_event, session) => {
-      currentUser = session?.user || null;
-      updateAccountUI();
-
-      setTimeout(() => {
-        loadData();
-      }, 0);
-    });
-
-    await loadData();
-  }
-
-  init();
-});
+    const { 
