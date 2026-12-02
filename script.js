@@ -30,6 +30,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let selectedList = "back_to_back";
   let authMode = "signin";
   let currentProfilePlayer = null;
+  let submissionRefreshInterval = null;
 
   // ==========================================
   // LISTS
@@ -100,6 +101,17 @@ document.addEventListener("DOMContentLoaded", () => {
       );
   }
 
+  function getUsername(user = currentUser) {
+    if (!user) return "Unknown";
+
+    return String(
+      user.user_metadata?.username ||
+      user.user_metadata?.name ||
+      user.email?.split("@")[0] ||
+      "Unknown"
+    ).trim();
+  }
+
   function safeVideoUrl(value) {
     if (!value) return null;
 
@@ -114,6 +126,51 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch {
       return null;
     }
+  }
+
+  // Relative submission time
+
+  function timeAgo(date) {
+    if (!date) return "Unknown time";
+
+    const timestamp = new Date(date).getTime();
+
+    if (!Number.isFinite(timestamp)) return "Unknown time";
+
+    const seconds = Math.max(
+      0,
+      Math.floor((Date.now() - timestamp) / 1000)
+    );
+
+    if (seconds < 60) return "Just now";
+
+    const minutes = Math.floor(seconds / 60);
+
+    if (minutes < 60) {
+      return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+    }
+
+    const hours = Math.floor(minutes / 60);
+
+    if (hours < 24) {
+      return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+    }
+
+    const days = Math.floor(hours / 24);
+
+    if (days < 30) {
+      return `${days} day${days === 1 ? "" : "s"} ago`;
+    }
+
+    const months = Math.floor(days / 30);
+
+    if (months < 12) {
+      return `${months} month${months === 1 ? "" : "s"} ago`;
+    }
+
+    const years = Math.floor(months / 12);
+
+    return `${years} year${years === 1 ? "" : "s"} ago`;
   }
 
   // ==========================================
@@ -733,6 +790,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     try {
       if (authMode === "signup") {
+        if (!username) {
+          message("authMessage", "Please enter a username.");
+          return;
+        }
+
         const { error } = await supabase.auth.signUp({
           email,
           password,
@@ -807,8 +869,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
       return `
         <div class="admin-submission">
-          <strong>${escapeHTML(item.element_name)}</strong>
+          <strong>${escapeHTML(item.element_name || item.element || "Unknown element")}</strong>
           <p>Status: ${escapeHTML(item.status || "pending")}</p>
+          <p>Submitted: ${escapeHTML(timeAgo(item.created_at))}</p>
           <p>${escapeHTML(item.notes || "")}</p>
           ${videoUrl
             ? `<a href="${escapeHTML(videoUrl)}" target="_blank" rel="noopener">OPEN VIDEO</a>`
@@ -848,7 +911,9 @@ document.addEventListener("DOMContentLoaded", () => {
     renderPlayers();
     renderElements();
 
-    if (isAdmin()) await loadAdminSubmissions();
+    if (isAdmin() && $("adminModal") && !$("adminModal").classList.contains("hidden")) {
+      await loadAdminSubmissions();
+    }
   }
 
   // ==========================================
@@ -1059,9 +1124,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (!element || element.list_type !== type) return null;
 
-        const videoUrl = safeVideoUrl(
-          completion.video_url || element.video_url
-        );
+        const videoUrl = safeVideoUrl(completion.video_url);
 
         return { completion, element, videoUrl };
       }).filter(Boolean);
@@ -1794,6 +1857,7 @@ document.addEventListener("DOMContentLoaded", () => {
     openModal("adminModal");
 
     await loadAdminSubmissions();
+    startSubmissionRefresh();
   });
 
   // ==========================================
@@ -1905,9 +1969,6 @@ document.addEventListener("DOMContentLoaded", () => {
       ? Math.max(...existing.map(e => Number(e.rank_position || 0))) + 1
       : 1;
 
-    // Only the required fields are sent to Supabase.
-    // Collaboration, contact and description are no longer used.
-
     const element = {
       name: $("adminElementName").value.trim(),
       list_type: selectedType,
@@ -1954,6 +2015,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!isAdmin()) return;
 
     const container = $("adminSubmissionsList");
+
+    if (!container) return;
+
     container.innerHTML = `<p class="empty-state">Loading...</p>`;
 
     const { data, error } = await supabase
@@ -1962,7 +2026,14 @@ document.addEventListener("DOMContentLoaded", () => {
       .order("created_at", { ascending: false });
 
     if (error) {
-      container.innerHTML = `<p class="empty-state">${escapeHTML(error.message)}</p>`;
+      console.error("Admin submissions loading error:", error);
+
+      container.innerHTML = `
+        <p class="empty-state">
+          Could not load submissions: ${escapeHTML(error.message)}
+        </p>
+      `;
+
       return;
     }
 
@@ -1978,21 +2049,45 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     container.innerHTML = pending.map(submission => {
-      const videoUrl = safeVideoUrl(submission.video_url);
+      const videoUrl = safeVideoUrl(
+        submission.video_url || submission.tiktok
+      );
+
+      const submittedBy =
+        submission.username ||
+        submission.user_name ||
+        submission.user_id ||
+        "Unknown";
 
       return `
         <article class="admin-submission">
-          <strong>${escapeHTML(submission.element_name)}</strong>
-          <p>Submitted by: ${escapeHTML(
-            submission.username || submission.user_id || "Unknown"
-          )}</p>
+          <strong>${escapeHTML(
+            submission.element_name ||
+            submission.element ||
+            "Unknown element"
+          )}</strong>
+
+          <p>
+            Submitted by: ${escapeHTML(submittedBy)}
+          </p>
+
+          <p class="submission-time"
+             data-created-at="${escapeHTML(submission.created_at || "")}">
+            Submitted: ${escapeHTML(timeAgo(submission.created_at))}
+          </p>
+
           <p>${escapeHTML(submission.notes || "")}</p>
+
           ${videoUrl
-            ? `<a href="${escapeHTML(videoUrl)}" target="_blank" rel="noopener">OPEN TIKTOK</a>`
+            ? `<a href="${escapeHTML(videoUrl)}"
+                 target="_blank"
+                 rel="noopener">OPEN TIKTOK</a>`
             : ""}
+
           <div class="submission-actions">
             <button class="primary-btn accept-submission"
               data-id="${escapeHTML(submission.id)}">ACCEPT</button>
+
             <button class="danger-btn reject-submission"
               data-id="${escapeHTML(submission.id)}">REJECT</button>
           </div>
@@ -2013,6 +2108,33 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // Update relative timestamps without reloading submissions
+
+  function updateSubmissionTimes() {
+    document.querySelectorAll(".submission-time[data-created-at]").forEach(item => {
+      const createdAt = item.dataset.createdAt;
+      item.textContent = `Submitted: ${timeAgo(createdAt)}`;
+    });
+  }
+
+  function startSubmissionRefresh() {
+    if (submissionRefreshInterval) {
+      clearInterval(submissionRefreshInterval);
+    }
+
+    submissionRefreshInterval = setInterval(() => {
+      if (
+        $("adminModal") &&
+        !$("adminModal").classList.contains("hidden")
+      ) {
+        updateSubmissionTimes();
+      } else {
+        clearInterval(submissionRefreshInterval);
+        submissionRefreshInterval = null;
+      }
+    }, 30000);
+  }
+
   async function moderateSubmission(id, status) {
     if (!isAdmin()) return;
 
@@ -2030,104 +2152,112 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==========================================
-// SUBMIT A RECORD
-// ==========================================
+  // SUBMIT A RECORD
+  // ==========================================
 
-const submitRecordBtn = $("submitRecordBtn");
-const submitRecordForm = $("submitRecordForm");
+  const submitRecordBtn = $("submitRecordBtn");
+  const submitRecordForm = $("submitRecordForm");
 
-if (submitRecordBtn && submitRecordForm) {
-
-  submitRecordBtn.addEventListener("click", () => {
-    if (!currentUser) {
-      openAuthForm("signin");
-      message("authMessage", "Sign in before submitting a record.");
-      return;
-    }
-
-    message("submissionMessage", "");
-    openModal("submitModal");
-  });
-
-  submitRecordForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-
-    try {
+  if (submitRecordBtn && submitRecordForm) {
+    submitRecordBtn.addEventListener("click", () => {
       if (!currentUser) {
-        message("submissionMessage", "Please sign in first.");
+        openAuthForm("signin");
+        message("authMessage", "Sign in before submitting a record.");
         return;
       }
 
-      const elementInput = $("submissionElement");
-      const videoInput = $("submissionVideo");
-      const notesInput = $("submissionNotes");
+      message("submissionMessage", "");
+      openModal("submitModal");
+    });
 
-      if (!elementInput || !videoInput || !notesInput) {
-        message("submissionMessage", "Submission form fields are missing.");
-        return;
+    submitRecordForm.addEventListener("submit", async event => {
+      event.preventDefault();
+
+      try {
+        if (!currentUser) {
+          message("submissionMessage", "Please sign in first.");
+          return;
+        }
+
+        const elementInput = $("submissionElement");
+        const videoInput = $("submissionVideo");
+        const notesInput = $("submissionNotes");
+
+        if (!elementInput || !videoInput || !notesInput) {
+          message("submissionMessage", "Submission form fields are missing.");
+          return;
+        }
+
+        const elementName = elementInput.value.trim();
+        const videoUrl = videoInput.value.trim();
+        const notes = notesInput.value.trim();
+
+        if (!elementName) {
+          message("submissionMessage", "Please enter an element name.");
+          return;
+        }
+
+        if (!videoUrl || !/tiktok\.com/i.test(videoUrl)) {
+          message("submissionMessage", "Please enter a valid TikTok video link.");
+          return;
+        }
+
+        const validVideoUrl = safeVideoUrl(videoUrl);
+
+        if (!validVideoUrl) {
+          message("submissionMessage", "Please enter a valid video URL.");
+          return;
+        }
+
+        message("submissionMessage", "Submitting...");
+
+        const submission = {
+          user_id: currentUser.id,
+          username: getUsername(currentUser),
+
+          element: elementName,
+          element_name: elementName,
+
+          tiktok: validVideoUrl,
+          video_url: validVideoUrl,
+
+          notes: notes,
+          status: "pending"
+        };
+
+        const { data, error } = await supabase
+          .from("noomi_submissions")
+          .insert([submission])
+          .select();
+
+        if (error) {
+          console.error("Submit A Record error:", error);
+          message("submissionMessage", "Submission failed: " + error.message);
+          return;
+        }
+
+        submitRecordForm.reset();
+
+        message(
+          "submissionMessage",
+          "Submitted successfully! Awaiting moderation."
+        );
+
+        console.log("Submission created:", data);
+
+        if (isAdmin()) {
+          await loadAdminSubmissions();
+        }
+      } catch (error) {
+        console.error("Unexpected submission error:", error);
+
+        message(
+          "submissionMessage",
+          "Unexpected error: " + error.message
+        );
       }
-
-      const elementName = elementInput.value.trim();
-      const videoUrl = videoInput.value.trim();
-      const notes = notesInput.value.trim();
-
-      if (!elementName) {
-        message("submissionMessage", "Please enter an element name.");
-        return;
-      }
-
-      if (!videoUrl || !/tiktok\.com/i.test(videoUrl)) {
-        message("submissionMessage", "Please enter a valid TikTok video link.");
-        return;
-      }
-
-      message("submissionMessage", "Submitting...");
-
-      const submission = {
-        user_id: currentUser.id,
-
-        // Element columns
-        element: elementName,
-        element_name: elementName,
-
-        // TikTok link columns
-        tiktok: videoUrl,
-        video_url: videoUrl,
-
-        notes: notes,
-        status: "pending"
-      };
-
-      const { data, error } = await supabase
-        .from("noomi_submissions")
-        .insert([submission])
-        .select();
-
-      if (error) {
-        console.error("Submit A Record error:", error);
-        message("submissionMessage", "Submission failed: " + error.message);
-        return;
-      }
-
-      submitRecordForm.reset();
-
-      message(
-        "submissionMessage",
-        "Submitted successfully! Awaiting moderation."
-      );
-
-      console.log("Submission created:", data);
-
-    } catch (error) {
-      console.error("Unexpected submission error:", error);
-
-      message(
-        "submissionMessage",
-        "Unexpected error: " + error.message
-      );
-    }
-  });
-}
+    });
+  }
 
   // ==========================================
   // MODAL CLOSE
@@ -2136,6 +2266,13 @@ if (submitRecordBtn && submitRecordForm) {
   document.querySelectorAll("[data-close]").forEach(button => {
     button.addEventListener("click", () => {
       closeModal(button.dataset.close);
+
+      if (button.dataset.close === "adminModal") {
+        if (submissionRefreshInterval) {
+          clearInterval(submissionRefreshInterval);
+          submissionRefreshInterval = null;
+        }
+      }
     });
   });
 
@@ -2143,6 +2280,11 @@ if (submitRecordBtn && submitRecordForm) {
     modal.addEventListener("click", event => {
       if (event.target === modal) {
         modal.classList.add("hidden");
+
+        if (modal.id === "adminModal" && submissionRefreshInterval) {
+          clearInterval(submissionRefreshInterval);
+          submissionRefreshInterval = null;
+        }
       }
     });
   });
