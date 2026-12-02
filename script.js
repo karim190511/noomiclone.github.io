@@ -2030,69 +2030,104 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==========================================
-  // SUBMIT RECORD
-  // ==========================================
+// SUBMIT A RECORD
+// ==========================================
 
-$("submitRecordBtn").addEventListener("click", () => {
-  if (!currentUser) {
-    openAuthForm("signin");
-    message("authMessage", "Sign in before submitting a record.");
-    return;
-  }
+const submitRecordBtn = $("submitRecordBtn");
+const submitRecordForm = $("submitRecordForm");
 
-  message("submissionMessage", "");
-  openModal("submitModal");
-});
+if (submitRecordBtn && submitRecordForm) {
 
-$("submitRecordForm").addEventListener("submit", async event => {
-  event.preventDefault();
+  submitRecordBtn.addEventListener("click", () => {
+    if (!currentUser) {
+      openAuthForm("signin");
+      message("authMessage", "Sign in before submitting a record.");
+      return;
+    }
 
-  if (!currentUser) {
-    message("submissionMessage", "Please sign in first.");
-    return;
-  }
+    message("submissionMessage", "");
+    openModal("submitModal");
+  });
 
-  const elementName = $("submissionElement").value.trim();
-  const videoUrl = $("submissionVideo").value.trim();
-  const notes = $("submissionNotes").value.trim();
+  submitRecordForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
 
-  if (!elementName) {
-    message("submissionMessage", "Please enter an element name.");
-    return;
-  }
+    try {
+      if (!currentUser) {
+        message("submissionMessage", "Please sign in first.");
+        return;
+      }
 
-  if (!/tiktok\.com/i.test(videoUrl)) {
-    message("submissionMessage", "Please enter a TikTok video link.");
-    return;
-  }
+      const elementInput = $("submissionElement");
+      const videoInput = $("submissionVideo");
+      const notesInput = $("submissionNotes");
 
-  message("submissionMessage", "Submitting...");
+      if (!elementInput || !videoInput || !notesInput) {
+        message("submissionMessage", "Submission form fields are missing.");
+        return;
+      }
 
-  const submission = {
-    user_id: currentUser.id,
-    element: elementName,
-    element_name: elementName,
-    video_url: videoUrl,
-    notes: notes,
-    status: "pending"
-  };
+      const elementName = elementInput.value.trim();
+      const videoUrl = videoInput.value.trim();
+      const notes = notesInput.value.trim();
 
-  const { error } = await supabase
-    .from("noomi_submissions")
-    .insert(submission);
+      if (!elementName) {
+        message("submissionMessage", "Please enter an element name.");
+        return;
+      }
 
-  if (error) {
-    console.error("Submit A Record error:", error);
-    message("submissionMessage", error.message);
-    return;
-  }
+      if (!videoUrl || !/tiktok\.com/i.test(videoUrl)) {
+        message("submissionMessage", "Please enter a valid TikTok video link.");
+        return;
+      }
 
-  $("submitRecordForm").reset();
-  message(
-    "submissionMessage",
-    "Submitted successfully! Awaiting moderation."
-  );
-});
+      message("submissionMessage", "Submitting...");
+
+      const submission = {
+        user_id: currentUser.id,
+
+        // Element columns
+        element: elementName,
+        element_name: elementName,
+
+        // TikTok link columns
+        tiktok: videoUrl,
+        video_url: videoUrl,
+
+        notes: notes,
+        status: "pending"
+      };
+
+      const { data, error } = await supabase
+        .from("noomi_submissions")
+        .insert([submission])
+        .select();
+
+      if (error) {
+        console.error("Submit A Record error:", error);
+        message("submissionMessage", "Submission failed: " + error.message);
+        return;
+      }
+
+      submitRecordForm.reset();
+
+      message(
+        "submissionMessage",
+        "Submitted successfully! Awaiting moderation."
+      );
+
+      console.log("Submission created:", data);
+
+    } catch (error) {
+      console.error("Unexpected submission error:", error);
+
+      message(
+        "submissionMessage",
+        "Unexpected error: " + error.message
+      );
+    }
+  });
+}
 
   // ==========================================
   // MODAL CLOSE
