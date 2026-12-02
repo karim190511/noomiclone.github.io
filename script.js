@@ -88,6 +88,27 @@ document.addEventListener("DOMContentLoaded", () => {
     hide(id);
   }
 
+  // ==========================================
+  // UNIVERSAL MODAL CLOSE BUTTONS
+  // ==========================================
+
+  document.addEventListener("click", event => {
+    const closeButton = event.target.closest("[data-close]");
+
+    if (!closeButton) return;
+
+    const modalId = closeButton.dataset.close;
+    const modal = $(modalId);
+
+    if (!modal) return;
+
+    closeModal(modalId);
+
+    if (modalId === "adminModal") {
+      stopSubmissionRefresh();
+    }
+  });
+
   function message(id, text) {
     if ($(id)) $(id).textContent = text;
   }
@@ -224,7 +245,6 @@ document.addEventListener("DOMContentLoaded", () => {
       .single();
 
     if (insertError) {
-      // Another auth event may have created the same player simultaneously.
       if (insertError.code === "23505") {
         const { data: duplicate } = await supabase
           .from("noomi_players")
@@ -834,8 +854,6 @@ document.addEventListener("DOMContentLoaded", () => {
   // AUTH
   // ==========================================
 
-  // Create the TikTok input dynamically, so HTML does not need editing.
-
   function setupTikTokSignupField() {
     if ($("authTiktok")) return;
 
@@ -911,6 +929,102 @@ document.addEventListener("DOMContentLoaded", () => {
     openModal("authModal");
   }
 
+  // ==========================================
+  // SUBMIT A RECORD
+  // ==========================================
+
+  $("submitRecordBtn").addEventListener("click", () => {
+    if (!currentUser) {
+      openAuthForm("signin");
+      message("authMessage", "Sign in before submitting a record.");
+      return;
+    }
+
+    $("submitRecordForm").reset();
+    message("submissionMessage", "");
+    openModal("submitModal");
+  });
+
+  $("submitRecordForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    if (!currentUser) {
+      closeModal("submitModal");
+      openAuthForm("signin");
+      message("authMessage", "Please sign in before submitting a record.");
+      return;
+    }
+
+    const elementName = $("submissionElement").value.trim();
+    const rawVideoUrl = $("submissionVideo").value.trim();
+    const notes = $("submissionNotes").value.trim();
+
+    if (!elementName) {
+      message("submissionMessage", "Enter an element name.");
+      return;
+    }
+
+    const videoUrl = safeVideoUrl(rawVideoUrl);
+
+    if (!videoUrl) {
+      message("submissionMessage", "Enter a valid video URL.");
+      return;
+    }
+
+    const videoHost = new URL(videoUrl).hostname.toLowerCase();
+
+    if (
+      videoHost !== "tiktok.com" &&
+      !videoHost.endsWith(".tiktok.com")
+    ) {
+      message("submissionMessage", "Please enter a TikTok video link.");
+      return;
+    }
+
+    const submitButton = $("submitRecordForm")
+      .querySelector('button[type="submit"]');
+
+    submitButton.disabled = true;
+    message("submissionMessage", "Submitting...");
+
+    try {
+      const submission = {
+        user_id: currentUser.id,
+        username: getUsername(currentUser),
+        element: elementName,
+        element_name: elementName,
+        tiktok: videoUrl,
+        video_url: videoUrl,
+        notes: notes || null,
+        status: "pending"
+      };
+
+      const { error } = await supabase
+        .from("noomi_submissions")
+        .insert([submission]);
+
+      if (error) throw error;
+
+      $("submitRecordForm").reset();
+
+      message(
+        "submissionMessage",
+        "Submitted successfully! Awaiting moderation."
+      );
+
+    } catch (error) {
+      console.error("Submission error:", error);
+
+      message(
+        "submissionMessage",
+        "Submission failed: " + error.message
+      );
+
+    } finally {
+      submitButton.disabled = false;
+    }
+  });
+
   $("authSwitchBtn").addEventListener("click", () => {
     openAuthForm(authMode === "signup" ? "signin" : "signup");
   });
@@ -972,8 +1086,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (error) throw error;
 
-        // If email confirmation is disabled, a session is returned
-        // and the player is created immediately.
         if (data?.session?.user) {
           currentUser = data.session.user;
           await ensurePlayerProfile(currentUser);
@@ -1060,7 +1172,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     container.innerHTML = data.map(item => {
-      const videoUrl = safeVideoUrl(item.video_url);
+      const videoUrl = safeVideoUrl(item.video_url || item.tiktok);
 
       return `
         <div class="admin-submission">
@@ -1204,7 +1316,7 @@ document.addEventListener("DOMContentLoaded", () => {
             </div>
             <div class="admin-hint">${isAdmin() ? "CLICK TO OPEN PROFILE" : "CLICK TO VIEW PROFILE"}</div>
           </div>
-          </article>
+        </article>
       `;
     }).join("");
 
@@ -1354,9 +1466,6 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
       </div>
     `).join("");
-
-    // TikTok link editor is visible to the player who owns this profile
-    // and to administrators.
 
     const canEditTikTok = Boolean(
       isAdmin() ||
@@ -1557,7 +1666,6 @@ document.addEventListener("DOMContentLoaded", () => {
             .update({ tiktok_url: newUrl })
             .eq("id", player.id);
 
-          // Non-admin users can only update their own player row.
           if (!isAdmin()) {
             updateQuery = updateQuery.eq("user_id", currentUser.id);
           }
@@ -2158,13 +2266,11 @@ document.addEventListener("DOMContentLoaded", () => {
   function startSubmissionRefresh() {
     if (!isAdmin()) return;
 
-    // Do not create multiple timers if the admin panel is opened repeatedly.
     stopSubmissionRefresh();
 
     submissionRefreshInterval = setInterval(async () => {
       const adminModal = $("adminModal");
 
-      // Stop refreshing after the panel is closed or the user logs out.
       if (!isAdmin() || !adminModal || adminModal.classList.contains("hidden")) {
         stopSubmissionRefresh();
         return;
@@ -2345,43 +2451,42 @@ document.addEventListener("DOMContentLoaded", () => {
 
     container.innerHTML = `<p class="empty-state">Loading...</p>`;
 
-    const { 
-data: submissions,
-    error
-  } = await supabase
-    .from("noomi_submissions")
-    .select("*")
-    .order("created_at", { ascending: false });
+    const {
+      data: submissions,
+      error
+    } = await supabase
+      .from("noomi_submissions")
+      .select("*")
+      .order("created_at", { ascending: false });
 
-  if (error) {
-    console.error("Error loading submissions:", error);
-    container.innerHTML =
-      `<p class="empty-state">Failed to load submissions: ${error.message}</p>`;
-    return;
+    if (error) {
+      console.error("Error loading submissions:", error);
+      container.innerHTML =
+        `<p class="empty-state">Failed to load submissions: ${escapeHTML(error.message)}</p>`;
+      return;
+    }
+
+    if (!submissions || submissions.length === 0) {
+      container.innerHTML =
+        `<p class="empty-state">No submissions yet.</p>`;
+      return;
+    }
+
+    container.innerHTML = submissions.map(submission => {
+      const details = Object.entries(submission)
+        .map(([key, value]) => `
+          <p><strong>${escapeHTML(String(key))}:</strong>
+          ${escapeHTML(String(value ?? ""))}</p>
+        `)
+        .join("");
+
+      return `
+        <div class="submission-card">
+          ${details}
+        </div>
+      `;
+    }).join("");
   }
-
-  if (!submissions || submissions.length === 0) {
-    container.innerHTML =
-      `<p class="empty-state">No submissions yet.</p>`;
-    return;
-  }
-
-  container.innerHTML = submissions.map(submission => {
-    const details = Object.entries(submission)
-      .map(([key, value]) => `
-        <p><strong>${escapeHTML(String(key))}:</strong>
-        ${escapeHTML(String(value ?? ""))}</p>
-      `)
-      .join("");
-
-    return `
-      <div class="submission-card">
-        ${details}
-      </div>
-    `;
-  }).join("");
-}
-
 
   // ==========================================
   // INITIALIZE APP
@@ -2410,3 +2515,4 @@ data: submissions,
   initializeApp();
 
 });
+                          
