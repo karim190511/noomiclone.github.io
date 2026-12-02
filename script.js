@@ -396,409 +396,417 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   setupSkinPreview("adminPlayerSkin", "adminPlayerSkinPreview");
-  setupSkinPreview("editPlayerSkin", "editPlayerSkinPreview");
+  setupSkinPreview("editPlayerSkin", "editPlayerSkinPreview");gradusy: "gradusyBtn",
+    future_list: "futureListBtn",
+    kumquat: "kumquatBtn",
+    eger: "egerBtn",
+    korbut: "korbutBtn",
+    ginger: "gingerBtn"
+  };
 
-  // ==========================================
-  // PLAYER RANKING
-  // ==========================================
+  Object.entries(elementListButtons).forEach(([type, buttonId]) => {
+    const button = $(buttonId);
 
-  function sortedPlayers() {
-    return [...players].sort((a, b) => {
-      const pointsA = Number(a.points || 0);
-      const pointsB = Number(b.points || 0);
+    if (button) {
+      button.addEventListener("click", () => selectElementList(type));
+    }
+  });
 
-      if (pointsA > 0 && pointsB <= 0) return -1;
-      if (pointsB > 0 && pointsA <= 0) return 1;
+  function selectElementList(type) {
+    if (!listNames[type]) return;
 
-      if (pointsA !== pointsB) return pointsB - pointsA;
+    selectedList = type;
 
-      const firstA = Number(a.first || 0);
-      const firstB = Number(b.first || 0);
-
-      if (firstA !== firstB) return firstB - firstA;
-
-      const rankA = Number(a.rank_position);
-      const rankB = Number(b.rank_position);
-
-      const validA = Number.isFinite(rankA) && rankA > 0;
-      const validB = Number.isFinite(rankB) && rankB > 0;
-
-      if (validA && validB && rankA !== rankB) return rankA - rankB;
-      if (validA && !validB) return -1;
-      if (!validA && validB) return 1;
-
-      return String(a.name || "").localeCompare(String(b.name || ""));
+    document.querySelectorAll(".element-list-btn").forEach(btn => {
+      btn.classList.remove("active");
     });
-  }
 
-  function playerRank(player) {
-    return sortedPlayers().findIndex(
-      p => String(p.id) === String(player.id)
-    ) + 1;
-  }
+    const activeButton = $(elementListButtons[type]);
+    if (activeButton) activeButton.classList.add("active");
 
-  function rankClass(rank) {
-    if (rank === 1) return "rank-1";
-    if (rank === 2) return "rank-2";
-    if (rank === 3) return "rank-3";
-    return "rank-4plus";
-  }
-
-  function rankLabel(rank) {
-    return `#${rank}`;
+    $("elementListTitle").textContent = listNames[type];
+    renderElements();
   }
 
   // ==========================================
-  // SWAP PLAYER RANKS
+  // AUTH
   // ==========================================
 
-  function renderSwapPlayerOptions() {
-    const selectA = $("swapPlayerA");
-    const selectB = $("swapPlayerB");
+  // Create the TikTok input dynamically, so HTML does not need editing.
 
-    if (!selectA || !selectB) return;
+  function setupTikTokSignupField() {
+    if ($("authTiktok")) return;
 
-    const ordered = sortedPlayers();
-    const previousA = selectA.value;
-    const previousB = selectB.value;
+    const usernameInput = $("authUsername");
 
-    const options = ordered.map(player => `
-      <option value="${escapeHTML(player.id)}">
-        #${playerRank(player)} — ${escapeHTML(player.name)}
-      </option>
-    `).join("");
+    if (!usernameInput) return;
 
-    selectA.innerHTML = '<option value="">Select first player</option>' + options;
-    selectB.innerHTML = '<option value="">Select second player</option>' + options;
+    const tiktokInput = document.createElement("input");
 
-    if (ordered.some(p => String(p.id) === previousA)) selectA.value = previousA;
-    if (ordered.some(p => String(p.id) === previousB)) selectB.value = previousB;
+    tiktokInput.id = "authTiktok";
+    tiktokInput.type = "url";
+    tiktokInput.placeholder = "TikTok profile URL";
+    tiktokInput.autocomplete = "url";
+    tiktokInput.required = false;
+
+    usernameInput.insertAdjacentElement("afterend", tiktokInput);
   }
 
-  if ($("swapRanksForm")) {
-    $("swapRanksForm").addEventListener("submit", async event => {
-      event.preventDefault();
-      if (!isAdmin()) return;
+  function updateAuthForm() {
+    const signup = authMode === "signup";
 
-      const playerA = $("swapPlayerA").value;
-      const playerB = $("swapPlayerB").value;
+    $("authTitle").textContent = signup ? "CREATE ACCOUNT" : "SIGN IN";
+    $("authSubmitBtn").textContent = signup ? "CREATE ACCOUNT" : "SIGN IN";
+    $("authSwitchText").textContent = signup
+      ? "Already have an account?"
+      : "Don't have an account?";
+    $("authSwitchBtn").textContent = signup ? "SIGN IN" : "CREATE ACCOUNT";
 
-      if (!playerA || !playerB) {
-        message("swapRanksMessage", "Select two players.");
-        return;
-      }
+    $("authUsername").classList.toggle("hidden", !signup);
+    $("authUsername").required = signup;
 
-      if (playerA === playerB) {
-        message("swapRanksMessage", "Choose two different players.");
-        return;
-      }
+    const tiktokInput = $("authTiktok");
 
-      const button = $("swapRanksForm").querySelector('button[type="submit"]');
-      button.disabled = true;
-      message("swapRanksMessage", "Swapping positions...");
+    if (tiktokInput) {
+      tiktokInput.classList.toggle("hidden", !signup);
+      tiktokInput.required = signup;
+    }
 
-      try {
-        const { error } = await supabase.rpc("swap_noomi_player_ranks", {
-          p_player_a: playerA,
-          p_player_b: playerB
+    $("authPassword").autocomplete = signup
+      ? "new-password"
+      : "current-password";
+  }
+
+  function openAuthForm(mode = "signin") {
+    authMode = mode;
+    setupTikTokSignupField();
+    updateAuthForm();
+    message("authMessage", "");
+    openModal("authModal");
+  }
+
+  $("accountBtn").addEventListener("click", () => {
+    if (currentUser) {
+      openModal("mySubmissionsModal");
+      loadMySubmissions();
+    } else {
+      openAuthForm("signin");
+    }
+  });
+
+  $("signInMenuBtn").addEventListener("click", () => {
+    closeMenu();
+    openAuthForm("signin");
+  });
+
+  $("signUpMenuBtn").addEventListener("click", () => {
+    closeMenu();
+    openAuthForm("signup");
+  });
+
+  $("authSwitchBtn").addEventListener("click", () => {
+    openAuthForm(authMode === "signin" ? "signup" : "signin");
+  });
+
+  $("authForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    message("authMessage", "");
+
+    const email = $("authEmail").value.trim();
+    const password = $("authPassword").value;
+
+    const button = $("authSubmitBtn");
+    button.disabled = true;
+
+    try {
+      if (authMode === "signup") {
+        const username = $("authUsername").value.trim();
+        const tiktokUrl = safeTikTokProfileUrl(
+          $("authTiktok")?.value
+        );
+
+        if (!username) {
+          throw new Error("Enter a username.");
+        }
+
+        if (!tiktokUrl) {
+          throw new Error("Enter a valid TikTok profile URL.");
+        }
+
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              username,
+              tiktok_url: tiktokUrl
+            }
+          }
         });
 
         if (error) throw error;
 
-        await loadData();
-        message("swapRanksMessage", "Ranks successfully swapped!");
-      } catch (error) {
-        message("swapRanksMessage", "Error: " + error.message);
-      } finally {
-        button.disabled = false;
-      }
-    });
-  }
-
-  // ==========================================
-  // ELEMENT POSITION SWAP
-  // ==========================================
-
-  function getListElements(type) {
-    return elements
-      .filter(element => element.list_type === type)
-      .sort((a, b) => {
-        const rankA = Number(a.rank_position);
-        const rankB = Number(b.rank_position);
-
-        if (Number.isFinite(rankA) && Number.isFinite(rankB) && rankA !== rankB) {
-          return rankA - rankB;
+        if (data.user && data.session) {
+          currentUser = data.user;
+          await ensurePlayerProfile(currentUser);
+          await loadData();
+          updateAccountUI();
+          closeModal("authModal");
+        } else {
+          message(
+            "authMessage",
+            "Account created. Confirm your email, then sign in."
+          );
         }
 
-        if (Number.isFinite(rankA) && !Number.isFinite(rankB)) return -1;
-        if (!Number.isFinite(rankA) && Number.isFinite(rankB)) return 1;
+      } else {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email,
+          password
+        });
 
-        return String(a.name || "").localeCompare(String(b.name || ""));
-      });
-  }
+        if (error) throw error;
 
-  async function syncElementRankByPoints(type) {
-    if (!isAdmin()) throw new Error("Admin access required.");
+        currentUser = data.user;
 
-    const ordered = elements
-      .filter(element => element.list_type === type)
-      .sort((a, b) => {
-        const pointsA = Number(a.points || 0);
-        const pointsB = Number(b.points || 0);
+        await ensurePlayerProfile(currentUser);
+        await loadData();
+        updateAccountUI();
 
-        if (pointsA !== pointsB) return pointsB - pointsA;
+        closeModal("authModal");
+      }
 
-        const rankA = Number(a.rank_position);
-        const rankB = Number(b.rank_position);
+    } catch (error) {
+      console.error("Authentication error:", error);
+      message("authMessage", error.message || "Authentication failed.");
+    } finally {
+      button.disabled = false;
+    }
+  });
 
-        const validA = Number.isFinite(rankA) && rankA > 0;
-        const validB = Number.isFinite(rankB) && rankB > 0;
+  function updateAccountUI() {
+    if (currentUser) {
+      $("accountBtn").textContent = "ACCOUNT";
+      $("signInMenuBtn").classList.add("hidden");
+      $("signUpMenuBtn").classList.add("hidden");
+    } else {
+      $("accountBtn").textContent = "ACCOUNT";
+      $("signInMenuBtn").classList.remove("hidden");
+      $("signUpMenuBtn").classList.remove("hidden");
+    }
 
-        if (validA && validB && rankA !== rankB) return rankA - rankB;
-        if (validA && !validB) return -1;
-        if (!validA && validB) return 1;
-
-        return String(a.name || "").localeCompare(String(b.name || ""));
-      });
-
-    for (let i = 0; i < ordered.length; i++) {
-      const element = ordered[i];
-      const position = i + 1;
-
-      if (Number(element.rank_position) === position) continue;
-
-      const { error } = await supabase
-        .from("noomi_elements")
-        .update({ rank_position: position })
-        .eq("id", element.id);
-
-      if (error) throw error;
+    if (isAdmin()) {
+      show("adminPanelBtn");
+    } else {
+      hide("adminPanelBtn");
     }
   }
 
-  function renderSwapElementOptions() {
-    const selectA = $("swapElementA");
-    const selectB = $("swapElementB");
-    const listSelect = $("swapElementList");
+  // ==========================================
+  // MY SUBMISSIONS
+  // ==========================================
 
-    if (!selectA || !selectB || !listSelect) return;
+  async function loadMySubmissions() {
+    const container = $("mySubmissionsList");
 
-    const ordered = getListElements(listSelect.value);
-    const previousA = selectA.value;
-    const previousB = selectB.value;
+    if (!container) return;
 
-    const options = ordered.map((element, index) => `
-      <option value="${escapeHTML(element.id)}">
-        #${index + 1} — ${escapeHTML(element.name)}
-      </option>
+    if (!currentUser) {
+      container.innerHTML = `<p class="empty-state">Please sign in first.</p>`;
+      return;
+    }
+
+    container.innerHTML = `<p class="empty-state">Loading...</p>`;
+
+    const { data, error } = await supabase
+      .from("noomi_submissions")
+      .select("*")
+      .eq("user_id", currentUser.id)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("My submissions error:", error);
+      container.innerHTML =
+        `<p class="empty-state">Could not load submissions: ${escapeHTML(error.message)}</p>`;
+      return;
+    }
+
+    if (!data || data.length === 0) {
+      container.innerHTML = `<p class="empty-state">No submissions yet.</p>`;
+      return;
+    }
+
+    container.innerHTML = data.map(submission => `
+      <div class="submission-card">
+        <h3>${escapeHTML(submission.element_name || "Record")}</h3>
+        <p>Status: ${escapeHTML(submission.status || "Pending")}</p>
+        <p>${escapeHTML(timeAgo(submission.created_at))}</p>
+        ${safeVideoUrl(submission.video_url)
+          ? `<a href="${escapeHTML(safeVideoUrl(submission.video_url))}" target="_blank" rel="noopener noreferrer">OPEN VIDEO</a>`
+          : ""}
+        ${submission.admin_note
+          ? `<p>${escapeHTML(submission.admin_note)}</p>`
+          : ""}
+      </div>
     `).join("");
-
-    selectA.innerHTML = '<option value="">Select element</option>' + options;
-    selectB.innerHTML = '<option value="">Select element</option>' + options;
-
-    if (ordered.some(e => String(e.id) === previousA)) selectA.value = previousA;
-    if (ordered.some(e => String(e.id) === previousB)) selectB.value = previousB;
   }
 
-  if ($("swapElementList")) {
-    $("swapElementList").addEventListener("change", () => {
-      renderSwapElementOptions();
-      message("swapElementsMessage", "");
-    });
-  }
+  // ==========================================
+  // SUBMIT RECORD
+  // ==========================================
 
-  if ($("swapElementsForm")) {
-    $("swapElementsForm").addEventListener("submit", async event => {
-      event.preventDefault();
-      if (!isAdmin()) return;
+  $("submitRecordBtn").addEventListener("click", () => {
+    if (!currentUser) {
+      openAuthForm("signin");
+      message("authMessage", "Sign in before submitting a record.");
+      return;
+    }
 
-      const type = $("swapElementList").value;
-      const elementAId = $("swapElementA").value;
-      const elementBId = $("swapElementB").value;
+    message("submissionMessage", "");
+    openModal("submitModal");
+  });
 
-      if (!elementAId || !elementBId) {
-        message("swapElementsMessage", "Select two elements.");
-        return;
-      }
+  $("submitRecordForm").addEventListener("submit", async event => {
+    event.preventDefault();
 
-      if (elementAId === elementBId) {
-        message("swapElementsMessage", "Choose two different elements.");
-        return;
-      }
+    if (!currentUser) {
+      message("submissionMessage", "Please sign in first.");
+      return;
+    }
 
-      const ordered = getListElements(type);
-      const elementA = ordered.find(e => String(e.id) === String(elementAId));
-      const elementB = ordered.find(e => String(e.id) === String(elementBId));
+    const elementName = $("submissionElement").value.trim();
+    const videoUrl = safeVideoUrl($("submissionVideo").value);
+    const notes = $("submissionNotes").value.trim();
 
-      if (!elementA || !elementB) {
-        message("swapElementsMessage", "Elements could not be found.");
-        return;
-      }
+    if (!elementName) {
+      message("submissionMessage", "Enter an element name.");
+      return;
+    }
 
-      const button = $("swapElementsForm").querySelector('button[type="submit"]');
-      button.disabled = true;
-      message("swapElementsMessage", "Swapping positions...");
+    if (!videoUrl) {
+      message("submissionMessage", "Enter a valid video URL.");
+      return;
+    }
 
+    const button = $("submitRecordForm").querySelector(
+      'button[type="submit"]'
+    );
+
+    button.disabled = true;
+    message("submissionMessage", "Sending submission...");
+
+    try {
+      const { error } = await supabase
+        .from("noomi_submissions")
+        .insert({
+          user_id: currentUser.id,
+          username: getUsername(currentUser),
+          element_name: elementName,
+          video_url: videoUrl,
+          notes,
+          status: "Pending"
+        });
+
+      if (error) throw error;
+
+      $("submitRecordForm").reset();
+      message("submissionMessage", "Submission sent successfully!");
+
+      await loadMySubmissions();
+
+    } catch (error) {
+      console.error("Submission error:", error);
+      message("submissionMessage", "Error: " + error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  // ==========================================
+  // LOG OUT
+  // ==========================================
+
+  $("logoutBtn").addEventListener("click", async () => {
+    try {
+      const { error } = await supabase.auth.signOut();
+
+      if (error) throw error;
+
+      currentUser = null;
+      updateAccountUI();
+      closeModal("mySubmissionsModal");
+      await loadData();
+
+    } catch (error) {
+      console.error("Logout error:", error);
+      alert("Logout error: " + error.message);
+    }
+  });
+
+  // ==========================================
+  // AUTH STATE
+  // ==========================================
+
+  supabase.auth.onAuthStateChange(async (event, session) => {
+    currentUser = session?.user || null;
+    updateAccountUI();
+
+    if (event === "SIGNED_IN" && currentUser) {
       try {
-        const positionA = ordered.findIndex(
-          e => String(e.id) === String(elementAId)
-        ) + 1;
-
-        const positionB = ordered.findIndex(
-          e => String(e.id) === String(elementBId)
-        ) + 1;
-
-        const { error: tempErrorA } = await supabase
-          .from("noomi_elements")
-          .update({ rank_position: -1 })
-          .eq("id", elementAId);
-
-        if (tempErrorA) throw tempErrorA;
-
-        const { error: tempErrorB } = await supabase
-          .from("noomi_elements")
-          .update({ rank_position: -2 })
-          .eq("id", elementBId);
-
-        if (tempErrorB) throw tempErrorB;
-
-        for (let i = 0; i < ordered.length; i++) {
-          const item = ordered[i];
-
-          if (
-            String(item.id) === String(elementAId) ||
-            String(item.id) === String(elementBId)
-          ) continue;
-
-          const { error } = await supabase
-            .from("noomi_elements")
-            .update({ rank_position: i + 1 })
-            .eq("id", item.id);
-
-          if (error) throw error;
-        }
-
-        const { error: finalErrorA } = await supabase
-          .from("noomi_elements")
-          .update({ rank_position: positionB })
-          .eq("id", elementAId);
-
-        if (finalErrorA) throw finalErrorA;
-
-        const { error: finalErrorB } = await supabase
-          .from("noomi_elements")
-          .update({ rank_position: positionA })
-          .eq("id", elementBId);
-
-        if (finalErrorB) throw finalErrorB;
-
-        await loadData();
-        renderSwapElementOptions();
-
-        message("swapElementsMessage", "Element positions successfully swapped!");
+        await ensurePlayerProfile(currentUser);
       } catch (error) {
-        message("swapElementsMessage", "Error: " + error.message);
-        await loadData();
-      } finally {
-        button.disabled = false;
+        console.error("Could not create player profile:", error);
       }
-    });
-  }
+    }
 
-  // ==========================================
-  // NAVIGATION
-  // ==========================================
+    if (event === "SIGNED_OUT") {
+      currentUser = null;
+    }
 
-  function openHome() {
-    show("homePage");
-    hide("listPage");
-    closeMenu();
-  }
-
-  function openLists() {
-    hide("homePage");
-    show("listPage");
-    show("playersSection");
-    hide("elementsSection");
-    closeMenu();
-    renderPlayers();
-  }
-
-  function openPlayers() {
-    openLists();
-    $("playerTab").click();
-  }
-
-  function openElements() {
-    openLists();
-    $("elementsTab").click();
-  }
-
-  function closeMenu() {
-    $("sideMenu").classList.remove("open");
-    $("overlay").classList.remove("open");
-  }
-
-  function toggleMenu() {
-    $("sideMenu").classList.toggle("open");
-    $("overlay").classList.toggle("open");
-  }
-
-  $("menuBtn").addEventListener("click", toggleMenu);
-  $("closeMenuBtn").addEventListener("click", closeMenu);
-  $("overlay").addEventListener("click", closeMenu);
-  $("logo").addEventListener("click", openHome);
-  $("homeMenuBtn").addEventListener("click", openHome);
-  $("backHomeBtn").addEventListener("click", openHome);
-  $("exploreBtn").addEventListener("click", openPlayers);
-  $("playersMenuBtn").addEventListener("click", openPlayers);
-  $("elementsMenuBtn").addEventListener("click", openElements);
-
-  $("listsMenuBtn").addEventListener("click", () => {
-    $("listsSubmenu").classList.toggle("hidden");
-  });
-
-  $("languageMenuBtn").addEventListener("click", () => {
-    $("languageSubmenu").classList.toggle("hidden");
-  });
-
-  document.querySelectorAll("[data-lang]").forEach(button => {
-    button.addEventListener("click", () => {
-      message("authMessage", "Language selection is not available yet.");
-      $("languageSubmenu").classList.add("hidden");
-    });
+    await loadData();
   });
 
   // ==========================================
-  // TABS
+  // LOAD DATA
   // ==========================================
 
-  $("playerTab").addEventListener("click", () => {
-    $("playerTab").classList.add("active");
-    $("elementsTab").classList.remove("active");
-    show("playersSection");
-    hide("elementsSection");
-    $("listTitle").textContent = "PLAYER RANKING";
-    renderPlayers();
-  });
+  async function loadData() {
+    try {
+      const [
+        playersResult,
+        elementsResult
+      ] = await Promise.all([
+        supabase
+          .from("noomi_players")
+          .select("*")
+          .order("rank_position", { ascending: true }),
+        supabase
+          .from("noomi_elements")
+          .select("*")
+          .order("rank_position", { ascending: true })
+      ]);
 
-  $("elementsTab").addEventListener("click", () => {
-    $("elementsTab").classList.add("active");
-    $("playerTab").classList.remove("active");
-    hide("playersSection");
-    show("elementsSection");
-    $("listTitle").textContent = "ELEMENTS";
-    renderElements();
-  });
+      if (playersResult.error) throw playersResult.error;
+      if (elementsResult.error) throw elementsResult.error;
 
-  // ==========================================
-  // ELEMENT LIST BUTTONS
-  // ==========================================
+      players = playersResult.data || [];
+      elements = elementsResult.data || [];
 
-  const elementListButtons = {
-    back_to_back: "backToBackBtn",
-    front_to_front: "frontToFrontBtn",
-    gradusy: "gradusyBtn",
+      renderPlayers();
+      renderElements();
+      renderSwapPlayerOptions();
+      renderSwapElementOptions();
+
+      if (isAdmin()) {
+        loadAdminSubmissions();
+      }
+
+    } catch (error) {
+      console.error("Data loading error:", error);
+      alert("Could not load site data: " + error.message);
+    }
+  }gradusy: "gradusyBtn",
     future_list: "futureListBtn",
     kumquat: "kumquatBtn",
     eger: "egerBtn",
@@ -1197,408 +1205,7 @@ document.addEventListener("DOMContentLoaded", () => {
               </div>
               <div class="player-stat">
                 <label>HARDEST</label>
-                <strong>${escapeHTML(player.hardest || "-")}</strong>
-              </div>
-            </div>
-            <div class="admin-hint">${isAdmin() ? "CLICK TO OPEN PROFILE" : "CLICK TO VIEW PROFILE"}</div>
-          </div>
-        </article>
-      `;
-    }).join("");
-
-    container.querySelectorAll(".player-card").forEach(card => {
-      card.addEventListener("click", () => {
-        const player = players.find(p => String(p.id) === card.dataset.playerId);
-        if (player) openPlayerProfile(player);
-      });
-    });
-  }
-
-  function renderPlayerTable(data) {
-    const table = $("playerTable");
-
-    if (!data.length) {
-      table.innerHTML = "";
-      return;
-    }
-
-    table.innerHTML = data.map(player => {
-      const rank = playerRank(player);
-
-      return `
-        <tr>
-          <td class="rank-cell">${rank}</td>
-          <td class="name-cell">
-            <span class="table-player-link"
-              data-player-id="${escapeHTML(player.id)}">
-              ${escapeHTML(player.name)}
-            </span>
-          </td>
-          <td>${Number(player.points || 0)}</td>
-          <td>${Number(player.first || 0)}</td>
-          <td>${escapeHTML(player.hardest || "-")}</td>
-        </tr>
-      `;
-    }).join("");
-
-    table.querySelectorAll(".table-player-link").forEach(link => {
-      link.addEventListener("click", () => {
-        const player = players.find(p => String(p.id) === link.dataset.playerId);
-        if (player) openPlayerProfile(player);
-      });
-    });
-  }
-
-  // ==========================================
-  // PLAYER PROFILE / COMPLETIONS / TIKTOK
-  // ==========================================
-
-  async function openPlayerProfile(player) {
-    currentProfilePlayer = player;
-    openModal("profileModal");
-
-    $("profileContent").innerHTML = `
-      <div class="profile-header">
-        <h2>${escapeHTML(player.name)}</h2>
-        <p>GLOBAL RANK #${playerRank(player)}</p>
-      </div>
-      <p class="empty-state">Loading completed elements...</p>
-    `;
-
-    const { data: completions, error } = await supabase
-      .from("noomi_player_completions")
-      .select("*")
-      .eq("player_id", player.id)
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      $("profileContent").innerHTML = `
-        <h2>${escapeHTML(player.name)}</h2>
-        <p class="empty-state">Could not load completions: ${escapeHTML(error.message)}</p>
-      `;
-      return;
-    }
-
-    const completionData = completions || [];
-
-    const completedElementIds = new Set(
-      completionData.map(c => String(c.element_id))
-    );
-
-    const elementIds = completionData.map(c => c.element_id);
-    let completedElements = [];
-
-    if (elementIds.length) {
-      const { data: matchedElements, error: elementError } = await supabase
-        .from("noomi_elements")
-        .select("*")
-        .in("id", elementIds);
-
-      if (elementError) {
-        $("profileContent").innerHTML = `
-          <h2>${escapeHTML(player.name)}</h2>
-          <p class="empty-state">Could not load element details: ${escapeHTML(elementError.message)}</p>
-        `;
-        return;
-      }
-
-      completedElements = matchedElements || [];
-    }
-
-    const elementMap = new Map(
-      completedElements.map(element => [String(element.id), element])
-    );
-
-    const rank = playerRank(player);
-
-    const completionGroups = listOrder.map(type => {
-      const groupElements = completionData.map(completion => {
-        const element = elementMap.get(String(completion.element_id));
-
-        if (!element || element.list_type !== type) return null;
-
-        const videoUrl = safeVideoUrl(completion.video_url);
-
-        return { completion, element, videoUrl };
-      }).filter(Boolean);
-
-      return {
-        type,
-        title: listNames[type],
-        elements: groupElements
-      };
-    }).filter(group => group.elements.length > 0);
-
-    const completionHTML = completionGroups.map(group => `
-      <div class="completed-group">
-        <h4>${escapeHTML(group.title)}</h4>
-        <div class="completed-elements">
-          ${group.elements.map(item => `
-            <span class="completed-element-item">
-              ${item.videoUrl
-                ? `<a href="${escapeHTML(item.videoUrl)}"
-                     target="_blank" rel="noopener">
-                     ${escapeHTML(item.element.name)}
-                   </a>`
-                : `<span>${escapeHTML(item.element.name)}</span>`}
-              ${isAdmin() ? `
-                <button type="button"
-                  class="profile-delete-completion"
-                  data-completion-id="${escapeHTML(item.completion.id)}"
-                  title="Delete completion">×</button>
-              ` : ""}
-            </span>
-          `).join("")}
-        </div>
-      </div>
-    `).join("");
-
-    // TikTok link editor is visible to the player who owns this profile
-    // and to administrators.
-
-    const canEditTikTok = Boolean(
-      isAdmin() ||
-      (currentUser && player.user_id &&
-        String(player.user_id) === String(currentUser.id))
-    );
-
-    const tiktokUrl = safeTikTokProfileUrl(player.tiktok_url);
-
-    const tiktokHTML = `
-      <div class="profile-elements-section">
-        <h3>TIKTOK PROFILE</h3>
-
-        ${tiktokUrl
-          ? `<p>
-               <a href="${escapeHTML(tiktokUrl)}"
-                  target="_blank"
-                  rel="noopener noreferrer">
-                  OPEN TIKTOK PROFILE
-               </a>
-             </p>`
-          : `<p class="empty-state">TikTok profile has not been added.</p>`}
-
-        ${canEditTikTok ? `
-          <form id="profileTikTokForm" style="margin-top:12px;">
-            <label for="profileTikTokInput">
-              ${tiktokUrl ? "CHANGE TIKTOK PROFILE URL" : "ADD TIKTOK PROFILE URL"}
-            </label>
-
-            <input
-              type="url"
-              id="profileTikTokInput"
-              value="${escapeHTML(tiktokUrl || "")}"
-              placeholder="https://www.tiktok.com/@username"
-              style="width:100%;"
-            >
-
-            <button class="primary-btn" type="submit" style="margin-top:10px;">
-              SAVE TIKTOK LINK
-            </button>
-
-            <p id="profileTikTokMessage"></p>
-          </form>
-        ` : ""}
-      </div>
-    `;
-
-    $("profileContent").innerHTML = `
-      <div class="profile-header">
-        <h2>${escapeHTML(player.name)}</h2>
-        <p>GLOBAL RANK #${rank}</p>
-      </div>
-
-      <div class="profile-stats">
-        <div class="profile-stat-box">
-          <label>POINTS</label>
-          <strong>${Number(player.points || 0)}</strong>
-        </div>
-        <div class="profile-stat-box">
-          <label>FIRST</label>
-          <strong>${Number(player.first || 0)}</strong>
-        </div>
-        <div class="profile-stat-box">
-          <label>HARDEST</label>
-          <strong>${escapeHTML(player.hardest || "-")}</strong>
-        </div>
-        <div class="profile-stat-box">
-          <label>COMPLETED</label>
-          <strong>${completionData.length}</strong>
-        </div>
-      </div>
-
-      ${tiktokHTML}
-
-      <div class="profile-elements-section">
-        <h3>COMPLETED ELEMENTS</h3>
-        ${completionGroups.length
-          ? completionHTML
-          : `<p class="empty-state">This player has no recorded completions yet.</p>`}
-      </div>
-
-      ${isAdmin() ? `
-        <div class="profile-admin-actions">
-          <button class="primary-btn" id="profileAddCompletionBtn">
-            ADD COMPLETIONS
-          </button>
-          <button class="secondary-btn" id="profileEditPlayerBtn">
-            EDIT PLAYER
-          </button>
-        </div>
-
-        <div id="profileAddCompletionArea" class="hidden">
-          <form id="profileAddCompletionForm">
-            <label for="profileElementSelect">
-              SELECT ELEMENTS (MULTIPLE)
-            </label>
-
-            <select
-              id="profileElementSelect"
-              multiple
-              size="12"
-              required
-              style="width:100%;min-height:260px;"
-            >
-              ${listOrder.map(type => {
-                const groupElements = elements
-                  .filter(element => element.list_type === type)
-                  .sort((a, b) => {
-                    const rankA = Number(a.rank_position);
-                    const rankB = Number(b.rank_position);
-
-                    if (
-                      Number.isFinite(rankA) &&
-                      Number.isFinite(rankB) &&
-                      rankA !== rankB
-                    ) {
-                      return rankA - rankB;
-                    }
-
-                    if (Number.isFinite(rankA) && !Number.isFinite(rankB)) return -1;
-                    if (!Number.isFinite(rankA) && Number.isFinite(rankB)) return 1;
-
-                    return String(a.name || "").localeCompare(String(b.name || ""));
-                  });
-
-                if (!groupElements.length) return "";
-
-                return `
-                  <optgroup label="${escapeHTML(listNames[type])}">
-                    ${groupElements.map(element => {
-                      const alreadyAdded = completedElementIds.has(
-                        String(element.id)
-                      );
-
-                      return `
-                        <option
-                          value="${escapeHTML(element.id)}"
-                          ${alreadyAdded ? "disabled" : ""}
-                        >
-                          ${alreadyAdded ? "✓ ADDED" : "+ NOT COMPLETED"}
-                          — ${escapeHTML(element.name)}
-                          — ${escapeHTML(element.tier || "-")}
-                          — ${Number(element.points || 0)} pts
-                        </option>
-                      `;
-                    }).join("")}
-                  </optgroup>
-                `;
-              }).join("")}
-            </select>
-
-            <p style="font-size:12px;opacity:0.7;margin-top:8px;">
-              ✓ ADDED = already recorded. + NOT COMPLETED = available to add.
-            </p>
-
-            <label for="profileCompletionVideo">
-              VIDEO URL (OPTIONAL — SAME FOR ALL)
-            </label>
-
-            <input
-              type="url"
-              id="profileCompletionVideo"
-              placeholder="https://..."
-            >
-
-            <button class="primary-btn" type="submit">
-              ADD SELECTED COMPLETIONS
-            </button>
-
-            <p id="profileCompletionMessage"></p>
-          </form>
-        </div>
-      ` : ""}
-    `;
-
-    // Save TikTok link
-
-    if (canEditTikTok) {
-      $("profileTikTokForm").addEventListener("submit", async event => {
-        event.preventDefault();
-
-        const rawUrl = $("profileTikTokInput").value.trim();
-        const newUrl = rawUrl ? safeTikTokProfileUrl(rawUrl) : null;
-
-        if (rawUrl && !newUrl) {
-          message(
-            "profileTikTokMessage",
-            "Enter a valid TikTok profile URL, for example: https://www.tiktok.com/@username"
-          );
-          return;
-        }
-
-        message("profileTikTokMessage", "Saving...");
-
-        try {
-          let updateQuery = supabase
-            .from("noomi_players")
-            .update({ tiktok_url: newUrl })
-            .eq("id", player.id);
-
-          // Non-admin users can only update their own player row.
-          if (!isAdmin()) {
-            updateQuery = updateQuery.eq("user_id", currentUser.id);
-          }
-
-          const { error: updateError } = await updateQuery;
-
-          if (updateError) throw updateError;
-
-          player.tiktok_url = newUrl;
-
-          await loadData();
-
-          const updatedPlayer = players.find(
-            p => String(p.id) === String(player.id)
-          );
-
-          if (updatedPlayer) {
-            await openPlayerProfile(updatedPlayer);
-          }
-        } catch (error) {
-          message("profileTikTokMessage", "Error: " + error.message);
-        }
-      });
-    }
-
-    if (isAdmin()) {
-      $("profileAddCompletionBtn").addEventListener("click", () => {
-        $("profileAddCompletionArea").classList.toggle("hidden");
-      });
-
-      $("profileEditPlayerBtn").addEventListener("click", () => {
-        openEditPlayer(currentProfilePlayer);
-      });
-
-      // BULK ADD COMPLETIONS
-
-      $("profileAddCompletionForm").addEventListener("submit", async event => {
-        event.preventDefault();
-        if (!isAdmin()) return;
-
-        const selectedIds = Array.from(
-          $("profileElementSelect").selectedOptions
-        ).map(option => option.value);
+                <strong>${escapeHTML(player.hardest || "-")}</strong>).map(option => option.value);
 
         const videoUrl = $("profileCompletionVideo").value.trim();
 
@@ -1997,9 +1604,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (sort === "position") {
       data.sort((a, b) => {
         const rankA = Number(a.rank_position);
-        const rankB = Number(b.rank_position);
-
-        if (Number.isFinite(rankA) && Number.isFinite(rankB) && rankA !== rankB) {
+        const rankB = Number(b.rank_position);if (Number.isFinite(rankA) && Number.isFinite(rankB) && rankA !== rankB) {
           return rankA - rankB;
         }
 
@@ -2353,5 +1958,28 @@ data: submissions,
     `;
   }).join("");
 }
+
+
+  // ==========================================
+  // INITIALIZE APP
+  // ==========================================
+
+  async function initializeApp() {
+    try {
+      const { data, error } = await supabase.auth.getSession();
+
+      if (error) throw error;
+
+      currentUser = data?.session?.user || null;
+      updateAccountUI();
+
+      await loadData();
+    } catch (error) {
+      console.error("App initialization error:", error);
+      alert("Site initialization error: " + error.message);
+    }
+  }
+
+  initializeApp();
 
 });
