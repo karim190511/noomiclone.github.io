@@ -2318,3 +2318,40 @@ document.addEventListener("DOMContentLoaded", () => {
     container.innerHTML = `<p class="empty-state">Loading...</p>`;
 
     const { 
+data: submissions,
+    error
+  } = await supabase
+    .from("noomi_submissions")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Error loading submissions:", error);
+    container.innerHTML =
+      `<p class="empty-state">Failed to load submissions: ${error.message}</p>`;
+    return;
+  }
+
+  if (!submissions || submissions.length === 0) {
+    container.innerHTML =
+      `<p class="empty-state">No submissions yet.</p>`;
+    return;
+  }
+
+  container.innerHTML = submissions.map(submission => {
+    const details = Object.entries(submission)
+      .map(([key, value]) => `
+        <p><strong>${escapeHTML(String(key))}:</strong>
+        ${escapeHTML(String(value ?? ""))}</p>
+      `)
+      .join("");
+
+    return `
+      <div class="submission-card">
+        ${details}
+      </div>
+    `;
+  }).join("");
+}
+
+});
