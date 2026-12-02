@@ -2033,56 +2033,66 @@ document.addEventListener("DOMContentLoaded", () => {
   // SUBMIT RECORD
   // ==========================================
 
-  $("submitRecordBtn").addEventListener("click", () => {
-    if (!currentUser) {
-      openAuthForm("signin");
-      message("authMessage", "Sign in before submitting a record.");
-      return;
-    }
+$("submitRecordBtn").addEventListener("click", () => {
+  if (!currentUser) {
+    openAuthForm("signin");
+    message("authMessage", "Sign in before submitting a record.");
+    return;
+  }
 
-    message("submissionMessage", "");
-    openModal("submitModal");
-  });
+  message("submissionMessage", "");
+  openModal("submitModal");
+});
 
-  $("submitRecordForm").addEventListener("submit", async event => {
-    event.preventDefault();
+$("submitRecordForm").addEventListener("submit", async event => {
+  event.preventDefault();
 
-    if (!currentUser) {
-      message("submissionMessage", "Please sign in first.");
-      return;
-    }
+  if (!currentUser) {
+    message("submissionMessage", "Please sign in first.");
+    return;
+  }
 
-    const elementName = $("submissionElement").value.trim();
-    const videoUrl = $("submissionVideo").value.trim();
-    const notes = $("submissionNotes").value.trim();
+  const elementName = $("submissionElement").value.trim();
+  const videoUrl = $("submissionVideo").value.trim();
+  const notes = $("submissionNotes").value.trim();
 
-    if (!/tiktok\.com/i.test(videoUrl)) {
-      message("submissionMessage", "Please enter a TikTok video link.");
-      return;
-    }
+  if (!elementName) {
+    message("submissionMessage", "Please enter an element name.");
+    return;
+  }
 
-    message("submissionMessage", "Submitting...");
+  if (!/tiktok\.com/i.test(videoUrl)) {
+    message("submissionMessage", "Please enter a TikTok video link.");
+    return;
+  }
 
-    const submission = {
-      user_id: currentUser.id,
-      element_name: elementName,
-      video_url: videoUrl,
-      notes,
-      status: "pending"
-    };
+  message("submissionMessage", "Submitting...");
 
-    const { error } = await supabase
-      .from("noomi_submissions")
-      .insert(submission);
+  const submission = {
+    user_id: currentUser.id,
+    element: elementName,
+    element_name: elementName,
+    video_url: videoUrl,
+    notes: notes,
+    status: "pending"
+  };
 
-    if (error) {
-      message("submissionMessage", error.message);
-      return;
-    }
+  const { error } = await supabase
+    .from("noomi_submissions")
+    .insert(submission);
 
-    $("submitRecordForm").reset();
-    message("submissionMessage", "Submitted successfully! Awaiting moderation.");
-  });
+  if (error) {
+    console.error("Submit A Record error:", error);
+    message("submissionMessage", error.message);
+    return;
+  }
+
+  $("submitRecordForm").reset();
+  message(
+    "submissionMessage",
+    "Submitted successfully! Awaiting moderation."
+  );
+});
 
   // ==========================================
   // MODAL CLOSE
