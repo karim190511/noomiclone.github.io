@@ -1556,7 +1556,8 @@ document.addEventListener("DOMContentLoaded", () => {
         if (player) openPlayerProfile(player);
       });
     });
-   
+  }
+
   // ==========================================
   // PLAYER PROFILE / SUBMISSIONS / COMPLETIONS / TIKTOK
   // ==========================================
@@ -2965,4 +2966,4 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   initializeApp();
-});}
+});
