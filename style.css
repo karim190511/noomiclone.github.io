@@ -1000,3 +1000,62 @@ a:visited {
 .profile-delete-completion {
     color: #ff6b6b !important;
 }
+
+/* ===== New Year theme (load AFTER style.css) ===== */
+:root { --blue:#c8323f; --gold:#f0c24d; --ny-green:#2f9e5a; }
+
+.logo::before { content:"🎄 "; }
+.logo span { color:#e5384a; }
+.home-hero h1 span { color:#e5384a; }
+.hero-tag, .modal-tag, .info-number { color:var(--gold); }
+.ranking-title h2, .completed-group h4 { color:var(--gold); }
+.tab-btn.active, .element-list-btn.active { background:#3a1a22; border-color:#c8323f; }
+.profile-stat-box { border-color:rgba(47,158,90,.35); }
+.player-card { box-shadow:0 0 0 1px rgba(240,194,77,.07); }
+
+/* garland under the top bar */
+.topbar::after {
+  content:""; position:absolute; left:0; right:0; bottom:-12px; height:12px; pointer-events:none;
+  background:
+    radial-gradient(circle at 10px 6px, #e5384a 4px, transparent 5px),
+    radial-gradient(circle at 30px 8px, #f0c24d 4px, transparent 5px),
+    radial-gradient(circle at 50px 6px, #2fae62 4px, transparent 5px);
+  background-size:60px 12px; background-repeat:repeat-x;
+}
+
+/* falling snow */
+body::before {
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:15; opacity:.55;
+  background-image:
+    radial-gradient(2px 2px at 20px 30px, #fff, transparent),
+    radial-gradient(2px 2px at 140px 90px, #fff, transparent),
+    radial-gradient(3px 3px at 80px 160px, #fff, transparent),
+    radial-gradient(2px 2px at 190px 40px, #fff, transparent);
+  background-size:220px 220px;
+  animation:ny-snow 14s linear infinite;
+}
+@keyframes ny-snow { to { background-position:0 220px,0 220px,0 220px,0 220px; } }
+@media (prefers-reduced-motion:reduce) { body::before { animation:none; } }
+
+/* badges next to nicknames */
+.nb-badges { display:inline-flex; gap:6px; margin-left:10px; vertical-align:middle; flex-wrap:wrap; }
+.nb-badge { font-size:10px; font-weight:900; letter-spacing:1px; padding:4px 9px; border-radius:999px; color:#fff; line-height:1.2; }
+.nb-sub { background:#d1313f; }
+.nb-new { background:#2f9e5a; }
+
+/* submit form */
+.rules-check { display:flex; gap:10px; align-items:flex-start; font-size:13px; }
+.modal-box .rules-check input { width:auto; margin-top:2px; }
+.rules-box { font-size:12px; color:var(--muted); background:#0b1018; border:1px solid var(--border); border-radius:10px; padding:12px; line-height:1.6; }
+
+/* submissions inside the player profile */
+.sub-item { background:#0c121c; border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:10px; }
+.sub-top { display:flex; justify-content:space-between; gap:10px; align-items:center; }
+.sub-meta { color:var(--muted); font-size:12px; margin:6px 0; }
+.sub-item p { font-size:13px; color:var(--muted); overflow-wrap:anywhere; margin:6px 0; }
+.sub-status { font-size:10px; font-weight:900; letter-spacing:1px; padding:4px 9px; border-radius:999px; color:#fff; }
+.sub-pending { background:#7a6420; }
+.sub-accepted { background:#2f9e5a; }
+.sub-rejected { background:#b42b3a; }
+.sub-actions { display:flex; gap:10px; margin-top:10px; }
+.sub-actions button { flex:1; }
