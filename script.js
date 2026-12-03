@@ -1862,6 +1862,657 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const submissionsHTML = `
       <div class="profile-elements-section" id="profileSubmissionsSection">
+        <h3>SUBMISSIONS · ${playerSubmissions.length}</h3>
+        <p style="font-size:12px;opacity:0.75;margin:4px 0 10px;">
+          Total submissions: <strong>${playerSubmissions.length}</strong>
+        </p>
+        ${playerSubmissions.length ? playerSubmissions.map(sub => {
+          const status = String(sub.status || "pending").toLowerCase();
+          const statusLabel = {
+            pending: "PENDING",
+            accepted: "ACCEPTED",
+            rejected: "REJECTED"
+          }[status] || status.toUpperCase();
+
+          const elName = sub.element_name || sub.element || "Unknown element";
+          const videoUrl = safeVideoUrl(sub.video_url || sub.tiktok);
+
+          return `
+            <div class="profile-submission-card" data-submission-id="${escapeHTML(sub.id)}">
+              <div class="profile-submission-top">
+                <strong>${escapeHTML(elName)}</strong>
+                <span class="submission-status-badge submission-status-${escapeHTML(status)}">
+                  ${escapeHTML(statusLabel)}
+                </span>
+              </div>
+              <p style="font-size:12px;opacity:0.75;margin:4px 0;">
+                Submitted: ${escapeHTML(timeAgo(sub.created_at))}
+              </p>
+              ${sub.notes ? `<p style="font-size:12px;margin:4px 0;">${escapeHTML(sub.notes)}</p>` : ""}
+              ${videoUrl
+                ? `<p style="margin:6px 0 0;">
+                     <a href="${escapeHTML(videoUrl)}" target="_blank" rel="noopener noreferrer">OPEN VIDEO</a>
+                   </p>`
+                : ""}
+              ${isAdmin() && status === "pending" ? `
+                <div class="profile-submission-actions">
+                  <button
+                    type="button"
+                    class="primary-btn profile-accept-sub-btn"
+                    data-submission-id="${escapeHTML(sub.id)}"
+                  >ACCEPT</button>
+                  <button
+                    type="button"
+                    class="danger-btn profile-reject-sub-btn"
+                    data-submission-id="${escapeHTML(sub.id)}"
+                  >REJECT</button>
+                </div>
+              ` : ""}
+            </div>
+          `;
+        }).join("") : `<p class="empty-state">No submissions from this player yet.</p>`}
+      </div>
+    `;
+
+    const canEditTikTok = Boolean(
+      isAdmin() ||
+      (currentUser && player.user_id &&
+        String(player.user_id) === String(currentUser.id))
+    );
+
+    const tiktokUrl = safeTikTokProfileUrl(player.tiktok_url);
+
+    const tiktokHTML = `
+      <div class="profile-elements-section">
+        <h3>TIKTOK PROFILE</h3>
+
+        ${tiktokUrl
+          ? `<p>
+               <a href="${escapeHTML(tiktokUrl)}"
+                  target="_blank"
+                  rel="noopener noreferrer">
+                  OPEN TIKTOK PROFILE
+               </a>
+             </p>`
+          : `<p class="empty-state">TikTok profile has not been added.</p>`}
+
+        ${canEditTikTok ? `
+          <form id="profileTikTokForm" style="margin-top:12px;">
+            <label for="profileTikTokInput">
+              ${tiktokUrl ? "CHANGE TIKTOK PROFILE URL" : "ADD TIKTOK PROFILE URL"}
+            </label>
+
+            <input
+              type="url"
+              id="profileTikTokInput"
+              value="${escapeHTML(tiktokUrl || "")}"
+              placeholder="https://www.tiktok.com/@username"
+              style="width:100%;"
+            >
+
+            <button class="primary-btn" type="submit" style="margin-top:10px;">
+              SAVE TIKTOK LINK
+            </button>
+
+            <p id="profileTikTokMessage"></p>
+          </form>
+        ` : ""}
+      </div>
+    `;
+
+    $("profileContent").innerHTML = `
+      <div class="profile-header">
+        <h2>${escapeHTML(player.name)}${renderPlayerBadgesHTML(player)}</h2>
+        <p>GLOBAL RANK #${rank}</p>
+      </div>
+
+      <div class="profile-stats">
+        <div class="profile-stat-box">
+          <label>POINTS</label>
+          <strong>${Number(player.points || 0)}</strong>
+        </div>
+        <div class="profile-stat-box">
+          <label>FIRST</label>
+          <strong>${Number(player.first || 0)}</strong>
+        </div>
+        <div class="profile-stat-box">
+          <label>HARDEST</label>
+          <strong>${escapeHTML(player.hardest || "-")}</strong>
+        </div>
+        <div class="profile-stat-box">
+          <label>COMPLETED</label>
+          <strong>${completionData.length}</strong>
+        </div>
+      </div>
+
+      ${tiktokHTML}
+
+      <div class="profile-elements-section">
+        <h3>COMPLETED ELEMENTS</h3>
+        ${completionGroups.length
+          ? completionHTML
+          : `<p class="empty-state">This player has no recorded completions yet.</p>`}
+      </div>
+
+      ${submissionsHTML}
+
+      ${isAdmin() ? `
+        <div class="profile-admin-actions">
+          <button class="primary-btn" id="profileAddCompletionBtn">
+            ADD COMPLETIONS
+          </button>
+          <button class="secondary-btn" id="profileEditPlayerBtn">
+            EDIT PLAYER
+          </button>
+        </div>
+
+        <div id="profileAddCompletionArea" class="hidden">
+          <form id="profileAddCompletionForm">
+            <label for="profileElementSelect">
+              SELECT ELEMENTS (MULTIPLE)
+            </label>
+
+            <select
+              id="profileElementSelect"
+              multiple
+              size="12"
+              required
+              style="width:100%;min-height:260px;"
+            >
+              ${listOrder.map(type => {
+                const groupElements = elements
+                  .filter(element => element.list_type === type)
+                  .sort((a, b) => {
+                    const rankA = Number(a.rank_position);
+                    const rankB = Number(b.rank_position);
+
+                    if (
+                      Number.isFinite(rankA) &&
+                      Number.isFinite(rankB) &&
+                      rankA !== rankB
+                    ) {
+                      return rankA - rankB;
+                    }
+
+                    if (Number.isFinite(rankA) && !Number.isFinite(rankB)) return -1;
+                    if (!Number.isFinite(rankA) && Number.isFinite(rankB)) return 1;
+
+                    return String(a.name || "").localeCompare(String(b.name || ""));
+                  });
+
+                if (!groupElements.length) return "";
+
+                return `
+                  <optgroup label="${escapeHTML(listNames[type])}">
+                    ${groupElements.map(element => {
+                      const alreadyAdded = completedElementIds.has(
+                        String(element.id)
+                      );
+
+                      return `
+                        <option
+                          value="${escapeHTML(element.id)}"
+                          ${alreadyAdded ? "disabled" : ""}
+                        >
+                          ${alreadyAdded ? "✓ ADDED" : "+ NOT COMPLETED"}
+                          — ${escapeHTML(element.name)}
+                          — ${escapeHTML(element.tier || "-")}
+                          — ${Number(element.points || 0)} pts
+                        </option>
+                      `;
+                    }).join("")}
+                  </optgroup>
+                `;
+              }).join("")}
+            </select>
+
+            <p style="font-size:12px;opacity:0.7;margin-top:8px;">
+              ✓ ADDED = already recorded. + NOT COMPLETED = available to add.
+            </p>
+
+            <label for="profileCompletionVideo">
+              VIDEO URL (OPTIONAL — SAME FOR ALL)
+            </label>
+
+            <input
+              type="url"
+              id="profileCompletionVideo"
+              placeholder="https://..."
+            >
+
+            <button class="primary-btn" type="submit">
+              ADD SELECTED COMPLETIONS
+            </button>
+
+            <p id="profileCompletionMessage"></p>
+          </form>
+        </div>
+      ` : ""}
+    `;
+
+    if (isAdmin()) {
+      document.querySelectorAll(".profile-accept-sub-btn, .profile-reject-sub-btn").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          if (!isAdmin()) return;
+
+          const submissionId = btn.dataset.submissionId;
+          const isAccept = btn.classList.contains("profile-accept-sub-btn");
+          const targetSub = playerSubmissions.find(s => String(s.id) === String(submissionId));
+
+          if (!targetSub) return;
+
+          if (!isAccept && !confirm("Reject this submission?")) {
+            return;
+          }
+
+          const card = btn.closest(".profile-submission-card");
+          card?.querySelectorAll("button").forEach(b => (b.disabled = true));
+          btn.textContent = "SAVING...";
+
+          try {
+            if (isAccept) {
+              const matchedElement = targetSub.element_id
+                ? elements.find(e => String(e.id) === String(targetSub.element_id)) || null
+                : null;
+
+              let customCategory = targetSub.list_type || null;
+
+              if (!matchedElement && (!customCategory || !listNames[customCategory])) {
+                const notesStr = String(targetSub.notes || "");
+                const foundKey = Object.entries(listNames).find(([, label]) =>
+                  notesStr.toUpperCase().includes(label)
+                );
+                if (foundKey) {
+                  customCategory = foundKey[0];
+                }
+              }
+
+              await applyAcceptedSubmission({
+                submission: targetSub,
+                player,
+                matchedElement,
+                customCategory
+              });
+
+              const { error: statusErr } = await supabase
+                .from("noomi_submissions")
+                .update({ status: "accepted" })
+                .eq("id", submissionId);
+
+              if (statusErr) throw statusErr;
+            } else {
+              const { error: rejectErr } = await supabase
+                .from("noomi_submissions")
+                .update({ status: "rejected" })
+                .eq("id", submissionId);
+
+              if (rejectErr) throw rejectErr;
+            }
+
+            await loadData();
+
+            const refreshedPlayer = players.find(
+              p => String(p.id) === String(player.id)
+            );
+
+            if (refreshedPlayer) {
+              await openPlayerProfile(refreshedPlayer);
+            }
+          } catch (err) {
+            console.error("Profile submission moderation error:", err);
+            alert("Error updating submission: " + err.message);
+            const refreshedPlayer = players.find(
+              p => String(p.id) === String(player.id)
+            );
+            if (refreshedPlayer) {
+              await openPlayerProfile(refreshedPlayer);
+            }
+          }
+        });
+      });
+    }
+
+    if (canEditTikTok) {
+      $("profileTikTokForm").addEventListener("submit", async event => {
+        event.preventDefault();
+
+        const rawUrl = $("profileTikTokInput").value.trim();
+        const newUrl = rawUrl ? safeTikTokProfileUrl(rawUrl) : null;
+
+        if (rawUrl && !newUrl) {
+          message(
+            "profileTikTokMessage",
+            "Enter a valid TikTok profile URL, for example: https://www.tiktok.com/@username"
+          );
+          return;
+        }
+
+        message("profileTikTokMessage", "Saving...");
+
+        try {
+          let updateQuery = supabase
+            .from("noomi_players")
+            .update({ tiktok_url: newUrl })
+            .eq("id", player.id);
+
+          if (!isAdmin()) {
+            updateQuery = updateQuery.eq("user_id", currentUser.id);
+          }
+
+          const { error: updateError } = await updateQuery;
+
+          if (updateError) throw updateError;
+
+          player.tiktok_url = newUrl;
+
+          await loadData();
+
+          const updatedPlayer = players.find(
+            p => String(p.id) === String(player.id)
+          );
+
+          if (updatedPlayer) {
+            await openPlayerProfile(updatedPlayer);
+          }
+        } catch (error) {
+          message("profileTikTokMessage", "Error: " + error.message);
+        }
+      });
+    }
+
+    if (isAdmin()) {
+      $("profileAddCompletionBtn").addEventListener("click", () => {
+        $("profileAddCompletionArea").classList.toggle("hidden");
+      });
+
+      $("profileEditPlayerBtn").addEventListener("click", () => {
+        openEditPlayer(currentProfilePlayer);
+      });
+
+      $("profileAddCompletionForm").addEventListener("submit", async event => {
+        event.preventDefault();
+        if (!isAdmin()) return;
+
+        const selectedIds = Array.from(
+          $("profileElementSelect").selectedOptions
+        ).map(option => option.value);
+
+        const videoUrl = $("profileCompletionVideo").value.trim();
+
+        if (!selectedIds.length) {
+          message("profileCompletionMessage", "Select at least one element.");
+          return;
+        }
+
+        if (videoUrl && !safeVideoUrl(videoUrl)) {
+          message(
+            "profileCompletionMessage",
+            "Please enter a valid HTTP or HTTPS URL."
+          );
+          return;
+        }
+
+        const uniqueSelectedIds = [...new Set(selectedIds.map(String))];
+
+        const alreadyCompletedIds = new Set(
+          completionData.map(c => String(c.element_id))
+        );
+
+        const newIds = uniqueSelectedIds.filter(id =>
+          !alreadyCompletedIds.has(id)
+        );
+
+        if (!newIds.length) {
+          message(
+            "profileCompletionMessage",
+            "All selected elements are already recorded."
+          );
+          return;
+        }
+
+        const selectedElements = elements.filter(element =>
+          newIds.includes(String(element.id))
+        );
+
+        if (selectedElements.length !== newIds.length) {
+          message(
+            "profileCompletionMessage",
+            "Some selected elements could not be found."
+          );
+          return;
+        }
+
+        const earnedPoints = selectedElements.reduce(
+          (sum, element) => sum + Number(element.points || 0),
+          0
+        );
+
+        const newPoints = Number(player.points || 0) + earnedPoints;
+
+        const completionRecords = selectedElements.map(element => ({
+          player_id: player.id,
+          element_id: element.id,
+          video_url: videoUrl || null
+        }));
+
+        const submitButton = $("profileAddCompletionForm")
+          .querySelector('button[type="submit"]');
+
+        submitButton.disabled = true;
+
+        message(
+          "profileCompletionMessage",
+          `Saving ${completionRecords.length} completions...`
+        );
+
+        try {
+          const { data: insertedCompletions, error: insertError } =
+            await supabase
+              .from("noomi_player_completions")
+              .insert(completionRecords)
+              .select();
+
+          if (insertError) throw insertError;
+
+          const { error: pointsError } = await supabase
+            .from("noomi_players")
+            .update({ points: newPoints })
+            .eq("id", player.id);
+
+          if (pointsError) {
+            if (insertedCompletions?.length) {
+              const insertedIds = insertedCompletions.map(c => c.id);
+
+              await supabase
+                .from("noomi_player_completions")
+                .delete()
+                .in("id", insertedIds);
+            }
+
+            throw pointsError;
+          }
+
+          message(
+            "profileCompletionMessage",
+            `Successfully added ${selectedElements.length} completions! +${earnedPoints} points.`
+          );
+
+          await loadData();
+
+          const refreshedPlayer = players.find(
+            p => String(p.id) === String(player.id)
+          );
+
+          if (refreshedPlayer) {
+            await openPlayerProfile(refreshedPlayer);
+          }
+        } catch (error) {
+          message("profileCompletionMessage", "Error: " + error.message);
+        } finally {
+          if (submitButton.isConnected) submitButton.disabled = false;
+        }
+      });
+
+      document.querySelectorAll(".profile-delete-completion").forEach(button => {
+        button.addEventListener("click", async () => {
+          if (!isAdmin()) return;
+
+          const completionId = button.dataset.completionId;
+
+          const completion = completionData.find(c =>
+            String(c.id) === String(completionId)
+          );
+
+          if (!completion) {
+            alert("Completion could not be found.");
+            return;
+          }
+
+          const element = elementMap.get(String(completion.element_id));
+
+          if (!element) {
+            alert("Associated element could not be found.");
+            return;
+          }
+
+          const earnedPoints = Number(element.points || 0);
+          const oldPoints = Number(player.points || 0);
+          const newPoints = Math.max(0, oldPoints - earnedPoints);
+
+          if (!confirm(
+            `Delete this completion?\n\n` +
+            `Player points: ${oldPoints}\n` +
+            `Points removed: ${earnedPoints}\n` +
+            `New total: ${newPoints}`
+          )) return;
+
+          button.disabled = true;
+
+          try {
+            const { error: deleteError } = await supabase
+              .from("noomi_player_completions")
+              .delete()
+              .eq("id", completionId);
+
+            if (deleteError) throw deleteError;
+
+            const { error: pointsError } = await supabase
+              .from("noomi_players")
+              .update({ points: newPoints })
+              .eq("id", player.id);
+
+            if (pointsError) {
+              await supabase.from("noomi_player_completions").insert({
+                player_id: completion.player_id,
+                element_id: completion.element_id,
+                video_url: completion.video_url || null
+              });
+
+              throw pointsError;
+            }
+
+            await loadData();
+
+            const refreshedPlayer = players.find(
+              p => String(p.id) === String(player.id)
+            );
+
+            if (refreshedPlayer) await openPlayerProfile(refreshedPlayer);
+          } catch (error) {
+            alert("Error: " + error.message);
+            await loadData();
+
+            const refreshedPlayer = players.find(
+              p => String(p.id) === String(player.id)
+            );
+
+            if (refreshedPlayer) await openPlayerProfile(refreshedPlayer);
+          } finally {
+            button.disabled = false;
+          }
+        });
+      });
+    }
+  }
+  
+    const completionData = completionsRes.data || [];
+    const allSubs = submissionsRes.error ? submissions : (submissionsRes.data || []);
+    const playerSubmissions = allSubs.filter(sub => belongsToPlayer(sub, player));
+
+    const completedElementIds = new Set(
+      completionData.map(c => String(c.element_id))
+    );
+
+    const elementIds = completionData.map(c => c.element_id).filter(Boolean);
+    let completedElements = [];
+
+    if (elementIds.length) {
+      const { data: matchedElements, error: elementError } = await supabase
+        .from("noomi_elements")
+        .select("*")
+        .in("id", elementIds);
+
+      if (elementError) {
+        $("profileContent").innerHTML = `
+          <h2>${escapeHTML(player.name)}</h2>
+          <p class="empty-state">Could not load element details: ${escapeHTML(elementError.message)}</p>
+        `;
+        return;
+      }
+
+      completedElements = matchedElements || [];
+    }
+
+    const elementMap = new Map(
+      completedElements.map(element => [String(element.id), element])
+    );
+
+    const rank = playerRank(player);
+
+    const completionGroups = listOrder.map(type => {
+      const groupElements = completionData.map(completion => {
+        const element = elementMap.get(String(completion.element_id));
+
+        if (!element || element.list_type !== type) return null;
+
+        const videoUrl = resolvePlayerVideoUrl(completion, element, playerSubmissions);
+
+        return { completion, element, videoUrl };
+      }).filter(Boolean);
+
+      return {
+        type,
+        title: listNames[type],
+        elements: groupElements
+      };
+    }).filter(group => group.elements.length > 0);
+
+    const completionHTML = completionGroups.map(group => `
+      <div class="completed-group">
+        <h4>${escapeHTML(group.title)}</h4>
+        <div class="completed-elements">
+          ${group.elements.map(item => `
+            <span class="completed-element-item">
+              ${item.videoUrl
+                ? `<a href="${escapeHTML(item.videoUrl)}"
+                     target="_blank" rel="noopener noreferrer">
+                     ${escapeHTML(item.element.name)}
+                   </a>`
+                : `<span>${escapeHTML(item.element.name)}</span>`}
+              ${isAdmin() ? `
+                <button type="button"
+                  class="profile-delete-completion"
+                  data-completion-id="${escapeHTML(item.completion.id)}"
+                  title="Delete completion">×</button>
+              ` : ""}
+            </span>
+          `).join("")}
+        </div>
+      </div>
+    `).join("");
+
+    const submissionsHTML = `
+      <div class="profile-elements-section" id="profileSubmissionsSection">
         <h3>SUBMISSIONS (${playerSubmissions.length})</h3>
         ${playerSubmissions.length ? playerSubmissions.map(sub => {
           const status = String(sub.status || "pending").toLowerCase();
