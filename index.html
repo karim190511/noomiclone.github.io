@@ -30,6 +30,109 @@
       width:100%;margin-bottom:12px;
     }
 
+    .player-badges {
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      margin-left:8px;
+      vertical-align:middle;
+      flex-wrap:wrap;
+    }
+    .badge-submissions {
+      display:inline-flex;
+      align-items:center;
+      background:#e53935;
+      color:#fff;
+      font-size:10px;
+      font-weight:700;
+      letter-spacing:0.04em;
+      padding:2px 7px;
+      border-radius:999px;
+      line-height:1.3;
+      text-transform:uppercase;
+    }
+    .badge-new {
+      display:inline-flex;
+      align-items:center;
+      background:#2e7d32;
+      color:#fff;
+      font-size:10px;
+      font-weight:700;
+      letter-spacing:0.04em;
+      padding:2px 7px;
+      border-radius:999px;
+      line-height:1.3;
+      text-transform:uppercase;
+    }
+
+    .submit-field-group {
+      margin-bottom:12px;
+    }
+    .submit-field-group label {
+      display:block;
+      margin-bottom:6px;
+      font-size:12px;
+      font-weight:700;
+    }
+    .submit-field-group select,
+    .submit-field-group input[type="text"],
+    .submit-field-group input[type="url"],
+    .submit-field-group textarea {
+      width:100%;
+    }
+    .submit-rules-label {
+      display:flex;
+      align-items:flex-start;
+      gap:8px;
+      font-size:12px;
+      line-height:1.4;
+      margin:12px 0;
+      cursor:pointer;
+    }
+    .submit-rules-label input[type="checkbox"] {
+      margin-top:2px;
+      flex-shrink:0;
+    }
+
+    .profile-submission-card {
+      border:1px solid rgba(255,255,255,.12);
+      border-radius:10px;
+      padding:12px;
+      margin-bottom:10px;
+      background:rgba(255,255,255,.02);
+    }
+    .profile-submission-top {
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:8px;
+      margin-bottom:6px;
+    }
+    .submission-status-badge {
+      font-size:11px;
+      font-weight:700;
+      padding:2px 8px;
+      border-radius:6px;
+      text-transform:uppercase;
+    }
+    .submission-status-pending {
+      background:rgba(255,193,7,.18);
+      color:#ffd54f;
+    }
+    .submission-status-accepted {
+      background:rgba(46,125,50,.22);
+      color:#81c784;
+    }
+    .submission-status-rejected {
+      background:rgba(229,57,53,.22);
+      color:#ef9a9a;
+    }
+    .profile-submission-actions {
+      display:flex;
+      gap:8px;
+      margin-top:10px;
+    }
+
     .site-credits {
       margin-top:22px;
       padding-top:18px;
@@ -192,6 +295,7 @@
           <button id="egerBtn" class="element-list-btn">EGER</button>
           <button id="korbutBtn" class="element-list-btn">KORBUT</button>
           <button id="gingerBtn" class="element-list-btn">GINGER</button>
+          <button id="perelyotyBtn" class="element-list-btn">PERELYOTY</button>
         </div>
 
         <div class="toolbar">
@@ -293,9 +397,49 @@
       <h2>SUBMIT A RECORD</h2>
 
       <form id="submitRecordForm">
-        <input id="submissionElement" type="text" placeholder="Element name" required>
-        <input id="submissionVideo" type="url" placeholder="TikTok video URL" required>
-        <textarea id="submissionNotes" placeholder="Notes (optional)"></textarea>
+        <div class="submit-field-group">
+          <label for="submissionCategory">CATEGORY (ELEMENTS RANKING)</label>
+          <select id="submissionCategory" required>
+            <option value="">Select category</option>
+            <option value="gradusy">GRADUSY</option>
+            <option value="back_to_back">BACK TO BACK</option>
+            <option value="front_to_front">FRONT TO FRONT</option>
+            <option value="future_list">FUTURE</option>
+            <option value="kumquat">KUMQUAT</option>
+            <option value="eger">EGER</option>
+            <option value="korbut">KORBUT</option>
+            <option value="ginger">GINGER</option>
+            <option value="perelyoty">PERELYOTY</option>
+          </select>
+        </div>
+
+        <div class="submit-field-group">
+          <label for="submissionElementSelect">ELEMENT</label>
+          <select id="submissionElementSelect" required disabled>
+            <option value="">Select category first</option>
+          </select>
+        </div>
+
+        <div id="submissionOtherWrapper" class="submit-field-group hidden">
+          <label for="submissionOtherElement">Другое:</label>
+          <input id="submissionOtherElement" type="text" placeholder="Enter element name">
+        </div>
+
+        <div class="submit-field-group">
+          <label for="submissionVideo">VIDEO URL</label>
+          <input id="submissionVideo" type="url" placeholder="TikTok video URL" required>
+        </div>
+
+        <div class="submit-field-group">
+          <label for="submissionNotes">NOTES (OPTIONAL)</label>
+          <textarea id="submissionNotes" placeholder="Notes (optional)"></textarea>
+        </div>
+
+        <label class="submit-rules-label" for="submissionRulesAgree">
+          <input id="submissionRulesAgree" type="checkbox" required>
+          <span>I accept the submission rules and confirm this is my own valid recording.</span>
+        </label>
+
         <button class="primary-btn" type="submit">SUBMIT RECORD</button>
       </form>
 
@@ -367,6 +511,7 @@
             <option value="eger">EGER</option>
             <option value="korbut">KORBUT</option>
             <option value="ginger">GINGER</option>
+            <option value="perelyoty">PERELYOTY</option>
           </select>
 
           <input id="adminElementName" type="text" placeholder="Element name" required>
@@ -401,6 +546,7 @@
             <option value="eger">EGER</option>
             <option value="korbut">KORBUT</option>
             <option value="ginger">GINGER</option>
+            <option value="perelyoty">PERELYOTY</option>
           </select>
 
           <label for="swapElementA">FIRST ELEMENT</label>
@@ -417,14 +563,6 @@
         </form>
 
         <p id="swapElementsMessage" class="form-message"></p>
-      </section>
-
-      <!-- SUBMISSIONS -->
-      <section class="admin-section admin-submissions-section">
-        <h3>SUBMISSIONS</h3>
-        <div id="adminSubmissionsList">
-          <p class="empty-state">Loading submissions...</p>
-        </div>
       </section>
     </div>
   </div>
@@ -454,6 +592,6 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./script.js?v=17"></script>
+  <script src="./script.js?v=18"></script>
 </body>
 </html>
