@@ -208,13 +208,10 @@ document.addEventListener("DOMContentLoaded", () => {
     return false;
   }
 
-  function getPlayerPendingSubmissionsCount(player) {
+  function getPlayerSubmissionsCount(player) {
     if (!player || !Array.isArray(submissions)) return 0;
 
-    return submissions.filter(sub => {
-      const status = String(sub.status || "pending").toLowerCase();
-      return status === "pending" && belongsToPlayer(sub, player);
-    }).length;
+    return submissions.filter(sub => belongsToPlayer(sub, player)).length;
   }
 
   function isNewPlayer(player) {
@@ -227,6 +224,29 @@ document.addEventListener("DOMContentLoaded", () => {
     const threeDaysMs = NEW_PLAYER_DAYS * 24 * 60 * 60 * 1000;
 
     return ageMs >= 0 && ageMs <= threeDaysMs;
+  }
+
+  function renderPlayerBadgesHTML(player) {
+    const submissionsCount = getPlayerSubmissionsCount(player);
+    const showNew = isNewPlayer(player);
+
+    const badges = [];
+
+    if (showNew) {
+      badges.push(
+        `<span class="badge-new">NEW</span>`
+      );
+    }
+
+    if (submissionsCount > 0) {
+      badges.push(
+        `<span class="badge-submissions">SUBMISSIONS · ${submissionsCount}</span>`
+      );
+    }
+
+    if (!badges.length) return "";
+
+    return `<span class="player-badges">${badges.join("")}</span>`;
   }
 
   function renderPlayerBadgesHTML(player) {
