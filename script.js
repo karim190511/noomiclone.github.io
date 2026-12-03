@@ -225,10 +225,21 @@ document.addEventListener("DOMContentLoaded", () => {
     return false;
   }
 
-  function getPlayerSubmissionsCount(player) {
+  function isPendingSubmission(sub) {
+    const status = String(sub?.status || "pending").trim().toLowerCase();
+    return status === "" || status === "pending";
+  }
+
+  function getPlayerPendingSubmissionsCount(player) {
     if (!player || !Array.isArray(submissions)) return 0;
 
-    return submissions.filter(sub => belongsToPlayer(sub, player)).length;
+    return submissions.filter(
+      sub => belongsToPlayer(sub, player) && isPendingSubmission(sub)
+    ).length;
+  }
+
+  function getPlayerSubmissionsCount(player) {
+    return getPlayerPendingSubmissionsCount(player);
   }
 
   function isNewPlayer(player) {
@@ -244,7 +255,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function renderPlayerBadgesHTML(player) {
-    const submissionsCount = getPlayerSubmissionsCount(player);
+    const pendingCount = getPlayerPendingSubmissionsCount(player);
     const showNew = isNewPlayer(player);
 
     const badges = [];
@@ -255,9 +266,9 @@ document.addEventListener("DOMContentLoaded", () => {
       );
     }
 
-    if (submissionsCount > 0) {
+    if (pendingCount > 0) {
       badges.push(
-        `<span class="badge-submissions">SUBMISSIONS · ${submissionsCount}</span>`
+        `<span class="badge-submissions">SUBMISSIONS · ${pendingCount}</span>`
       );
     }
 
@@ -1781,6 +1792,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const completionData = completionsRes.data || [];
     const allSubs = submissionsRes.error ? submissions : (submissionsRes.data || []);
     const playerSubmissions = allSubs.filter(sub => belongsToPlayer(sub, player));
+    const playerPendingCount = playerSubmissions.filter(sub => isPendingSubmission(sub)).length;
 
     const completedElementIds = new Set(
       completionData.map(c => String(c.element_id))
@@ -1858,7 +1870,7 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="profile-elements-section" id="profileSubmissionsSection">
         <h3>SUBMISSIONS · ${playerSubmissions.length}</h3>
         <p style="font-size:12px;opacity:0.75;margin:4px 0 10px;">
-          Total submissions: <strong>${playerSubmissions.length}</strong>
+          Pending: <strong>${playerPendingCount}</strong> · Total: <strong>${playerSubmissions.length}</strong>
         </p>
         ${playerSubmissions.length ? playerSubmissions.map(sub => {
           const status = String(sub.status || "pending").toLowerCase();
