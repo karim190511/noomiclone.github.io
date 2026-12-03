@@ -205,6 +205,56 @@ document.addEventListener("DOMContentLoaded", () => {
     return String(value || "").trim().toLowerCase();
   }
 
+  function getSubmissionCategoryInfo(sub) {
+    if (!sub) return { key: null, label: null, isOther: false };
+
+    let key = sub.list_type && listNames[sub.list_type] ? sub.list_type : null;
+    let isOther = Boolean(sub.is_other);
+
+    if (!key && sub.element_id) {
+      const foundEl = elements.find(e => String(e.id) === String(sub.element_id));
+      if (foundEl?.list_type && listNames[foundEl.list_type]) {
+        key = foundEl.list_type;
+      }
+    }
+
+    const notesStr = String(sub.notes || "");
+    if (!key && notesStr) {
+      const matchedEntry = Object.entries(listNames).find(([, label]) =>
+        notesStr.toUpperCase().includes(`[${label}`)
+      );
+      if (matchedEntry) {
+        key = matchedEntry[0];
+      }
+    }
+
+    if (!isOther && /\/\s*Другое/i.test(notesStr)) {
+      isOther = true;
+    }
+
+    if (!key) {
+      const elName = normalizeName(sub.element_name || sub.element);
+      if (elName) {
+        const matchedByName = elements.find(e => normalizeName(e.name) === elName);
+        if (matchedByName?.list_type && listNames[matchedByName.list_type]) {
+          key = matchedByName.list_type;
+        }
+      }
+    }
+
+    return {
+      key,
+      label: key ? listNames[key] : null,
+      isOther
+    };
+  }
+
+  function formatSubmissionNotes(notes) {
+    return String(notes || "")
+      .replace(/^\[[^\]]+\]\s*/i, "")
+      .trim();
+  }
+
   function belongsToPlayer(submission, player) {
     if (!submission || !player) return false;
 
@@ -1378,13 +1428,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
     container.innerHTML = data.map(item => {
       const videoUrl = safeVideoUrl(item.video_url || item.tiktok);
+      const categoryInfo = getSubmissionCategoryInfo(item);
+      const cleanNotes = formatSubmissionNotes(item.notes);
 
       return `
         <div class="admin-submission">
           <strong>${escapeHTML(item.element_name || item.element || "Unknown element")}</strong>
+          ${categoryInfo.label
+            ? `<p>Category: <strong>${escapeHTML(categoryInfo.label)}</strong>${categoryInfo.isOther ? " (Другое)" : ""}</p>`
+            : ""}
           <p>Status: ${escapeHTML(item.status || "pending")}</p>
           <p>Submitted: ${escapeHTML(timeAgo(item.created_at))}</p>
-          <p>${escapeHTML(item.notes || "")}</p>
+          ${cleanNotes ? `<p>${escapeHTML(cleanNotes)}</p>` : ""}
           ${videoUrl
             ? `<a href="${escapeHTML(videoUrl)}" target="_blank" rel="noopener">OPEN VIDEO</a>`
             : ""}
@@ -1882,19 +1937,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
           const elName = sub.element_name || sub.element || "Unknown element";
           const videoUrl = safeVideoUrl(sub.video_url || sub.tiktok);
+          const categoryInfo = getSubmissionCategoryInfo(sub);
+          const cleanNotes = formatSubmissionNotes(sub.notes);
 
           return `
             <div class="profile-submission-card" data-submission-id="${escapeHTML(sub.id)}">
               <div class="profile-submission-top">
-                <strong>${escapeHTML(elName)}</strong>
+                <div>
+                  <strong>${escapeHTML(elName)}</strong>
+                  ${categoryInfo.label
+                    ? `<span style="display:inline-block;margin-left:8px;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:700;background:rgba(255,255,255,.08);color:rgba(255,255,255,.85);">
+                        ${escapeHTML(categoryInfo.label)}${categoryInfo.isOther ? " · ДРУГОЕ" : ""}
+                      </span>`
+                    : ""}
+                </div>
                 <span class="submission-status-badge submission-status-${escapeHTML(status)}">
                   ${escapeHTML(statusLabel)}
                 </span>
               </div>
               <p style="font-size:12px;opacity:0.75;margin:4px 0;">
-                Submitted: ${escapeHTML(timeAgo(sub.created_at))}
+                Category: <strong>${escapeHTML(categoryInfo.label || "Not specified")}${categoryInfo.isOther ? " (Другое)" : ""}</strong> · Submitted: ${escapeHTML(timeAgo(sub.created_at))}
               </p>
-              ${sub.notes ? `<p style="font-size:12px;margin:4px 0;">${escapeHTML(sub.notes)}</p>` : ""}
+              ${cleanNotes ? `<p style="font-size:12px;margin:4px 0;">${escapeHTML(cleanNotes)}</p>` : ""}
               ${videoUrl
                 ? `<p style="margin:6px 0 0;">
                      <a href="${escapeHTML(videoUrl)}" target="_blank" rel="noopener noreferrer">OPEN VIDEO</a>
@@ -2121,17 +2185,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 ? elements.find(e => String(e.id) === String(targetSub.element_id)) || null
                 : null;
 
-              let customCategory = targetSub.list_type || null;
-
-              if (!matchedElement && (!customCategory || !listNames[customCategory])) {
-                const notesStr = String(targetSub.notes || "");
-                const foundKey = Object.entries(listNames).find(([, label]) =>
-                  notesStr.toUpperCase().includes(label)
-                );
-                if (foundKey) {
-                  customCategory = foundKey[0];
-                }
-              }
+              const categoryInfo = getSubmissionCategoryInfo(targetSub);
+              const customCategory = categoryInfo.key;
 
               await applyAcceptedSubmission({
                 submission: targetSub,
