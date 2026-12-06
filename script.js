@@ -12,7 +12,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const ADMIN_UIDS = [
     "b3a0e864-75bb-46c3-bc1b-e2f289be977c",
-    "dfef1a97-7910-4d92-825f-f1432d8a05da"
+    "dfef1a97-7910-4d92-825f-f1432d8a05da",
+    "715bc0f9-febc-488e-bd9f-db1277b9b374",
+    "facdf26c-6c65-4134-9179-d573c89bb468"
   ];
 
   const ADMIN_EMAILS = [
