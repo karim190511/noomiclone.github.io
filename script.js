@@ -12,9 +12,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const ADMIN_UIDS = [
     "b3a0e864-75bb-46c3-bc1b-e2f289be977c", // я
-    "dfef1a97-7910-4d92-825f-f1432d8a05da", // Наисильнейший 
+    "dfef1a97-7910-4d92-825f-f1432d8a05da", // Наисильнейший
     "715bc0f9-febc-488e-bd9f-db1277b9b374", // бабич
-    "facdf26c-6c65-4134-9179-d573c89bb468" // хтерион
+    "facdf26c-6c65-4134-9179-d573c89bb468"  // хтерион
   ];
 
   const ADMIN_EMAILS = [
@@ -284,6 +284,78 @@ document.addEventListener("DOMContentLoaded", () => {
   function isPendingSubmission(sub) {
     const status = String(sub?.status || "pending").trim().toLowerCase();
     return status === "" || status === "pending";
+  }
+
+  function getGlobalSubmissionsStats() {
+    const all = Array.isArray(submissions) ? submissions : [];
+    const total = all.length;
+    const pending = all.filter(sub => isPendingSubmission(sub)).length;
+    const accepted = all.filter(
+      sub => String(sub?.status || "").trim().toLowerCase() === "accepted"
+    ).length;
+    const rejected = all.filter(
+      sub => String(sub?.status || "").trim().toLowerCase() === "rejected"
+    ).length;
+
+    return { total, pending, accepted, rejected };
+  }
+
+  function renderAdminSubmissionsSummary() {
+    const { total, pending, accepted, rejected } = getGlobalSubmissionsStats();
+
+    const adminBtn = $("adminPanelBtn");
+    if (adminBtn && isAdmin()) {
+      adminBtn.textContent = pending > 0
+        ? `ADMIN PANEL · ${pending}`
+        : "ADMIN PANEL";
+    }
+
+    const adminModal = $("adminModal");
+    if (!adminModal) return;
+
+    const modalContainer =
+      adminModal.querySelector(".modal-content") ||
+      adminModal.querySelector(".modal-box") ||
+      adminModal;
+
+    let summaryBox = $("adminSubmissionsOverview");
+    if (!summaryBox) {
+      summaryBox = document.createElement("div");
+      summaryBox.id = "adminSubmissionsOverview";
+      summaryBox.style.cssText =
+        "margin: 12px 0 18px; padding: 14px 16px; border-radius: 12px; " +
+        "background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12);";
+
+      const titleEl = modalContainer.querySelector("h2, h3");
+      if (titleEl) {
+        titleEl.insertAdjacentElement("afterend", summaryBox);
+      } else {
+        modalContainer.prepend(summaryBox);
+      }
+    }
+
+    summaryBox.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+        <div>
+          <div style="font-size:11px;letter-spacing:0.08em;opacity:0.7;font-weight:700;">
+            SUBMISSIONS OVERVIEW
+          </div>
+          <div style="font-size:13px;opacity:0.8;margin-top:2px;">
+            Accepted: <strong>${accepted}</strong> · Rejected: <strong>${rejected}</strong>
+          </div>
+        </div>
+        <div style="display:flex;gap:12px;">
+          <div style="padding:8px 12px;border-radius:8px;background:rgba(255,193,7,0.14);border:1px solid rgba(255,193,7,0.35);text-align:center;">
+            <div style="font-size:10px;opacity:0.8;font-weight:700;">PENDING</div>
+            <div style="font-size:18px;font-weight:800;">${pending}</div>
+          </div>
+          <div style="padding:8px 12px;border-radius:8px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);text-align:center;">
+            <div style="font-size:10px;opacity:0.8;font-weight:700;">TOTAL</div>
+            <div style="font-size:18px;font-weight:800;">${total}</div>
+          </div>
+        </div>
+      </div>
+    `;
   }
 
   function getPlayerPendingSubmissionsCount(player) {
@@ -1030,6 +1102,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function updateAccountUI() {
     $("adminPanelBtn").classList.toggle("hidden", !isAdmin());
+    renderAdminSubmissionsSummary();
 
     if (currentUser) {
       $("accountBtn").textContent = "ACCOUNT";
@@ -1487,6 +1560,7 @@ document.addEventListener("DOMContentLoaded", () => {
     players = playerResult.data || [];
     elements = elementResult.data || [];
 
+    renderAdminSubmissionsSummary();
     renderSwapPlayerOptions();
     renderSwapElementOptions();
     renderPlayers();
@@ -2877,6 +2951,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ensureCategoryOption("submissionCategory", "perelyoty", "PERELYOTY");
     ensureCategoryOption("swapElementList", "perelyoty", "PERELYOTY");
 
+    renderAdminSubmissionsSummary();
     renderSwapPlayerOptions();
     renderSwapElementOptions();
     openModal("adminModal");
