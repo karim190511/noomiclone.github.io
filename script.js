@@ -1614,11 +1614,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const rank = playerRank(player);
 
       return `
-        <tr>
+        <tr class="player-row" data-player-id="${escapeHTML(player.id)}" style="cursor:pointer;">
           <td class="rank-cell">${rank}</td>
           <td class="name-cell">
-            <span class="table-player-link"
-              data-player-id="${escapeHTML(player.id)}">
+            <span class="table-player-link">
               ${escapeHTML(player.name)}
             </span>
             ${renderPlayerBadgesHTML(player)}
@@ -1630,9 +1629,9 @@ document.addEventListener("DOMContentLoaded", () => {
       `;
     }).join("");
 
-    table.querySelectorAll(".table-player-link").forEach(link => {
-      link.addEventListener("click", () => {
-        const player = players.find(p => String(p.id) === link.dataset.playerId);
+    table.querySelectorAll("tr[data-player-id]").forEach(row => {
+      row.addEventListener("click", () => {
+        const player = players.find(p => String(p.id) === row.dataset.playerId);
         if (player) openPlayerProfile(player);
       });
     });
@@ -1786,8 +1785,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const updatedPoints = Number(player.points || 0) + pointsToAdd;
-    const currentFirst = Number(player.first || 0);
-    const updatedFirst = currentFirst + 1;
+    const unchangedFirst = Number(player.first || 0);
 
     const currentHardestElem = elements.find(
       el => normalizeName(el.name) === normalizeName(player.hardest)
@@ -1804,7 +1802,7 @@ document.addEventListener("DOMContentLoaded", () => {
       .from("noomi_players")
       .update({
         points: updatedPoints,
-        first: updatedFirst,
+        first: unchangedFirst,
         hardest: updatedHardest
       })
       .eq("id", player.id);
