@@ -15,7 +15,11 @@ document.addEventListener("DOMContentLoaded", () => {
     "dfef1a97-7910-4d92-825f-f1432d8a05da"
   ];
 
-  const ADMIN_EMAILS = ["karim190511@gmail.com"];
+  const ADMIN_EMAILS = [
+    "karim190511@gmail.com",
+    "ivantyurin12@gmail.com",
+    "ilacasin80@gmail.com"
+  ];
 
   const supabase = window.supabase.createClient(
     SUPABASE_URL,
