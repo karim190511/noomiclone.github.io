@@ -11,10 +11,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const NEW_PLAYER_DAYS = 3;
 
   const ADMIN_UIDS = [
-    "b3a0e864-75bb-46c3-bc1b-e2f289be977c",
-    "dfef1a97-7910-4d92-825f-f1432d8a05da",
-    "715bc0f9-febc-488e-bd9f-db1277b9b374",
-    "facdf26c-6c65-4134-9179-d573c89bb468"
+    "b3a0e864-75bb-46c3-bc1b-e2f289be977c", // я
+    "dfef1a97-7910-4d92-825f-f1432d8a05da", // Наисильнейший 
+    "715bc0f9-febc-488e-bd9f-db1277b9b374", // бабич
+    "facdf26c-6c65-4134-9179-d573c89bb468" // хтерион
   ];
 
   const ADMIN_EMAILS = [
