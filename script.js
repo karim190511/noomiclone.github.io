@@ -15,14 +15,16 @@ document.addEventListener("DOMContentLoaded", () => {
     "dfef1a97-7910-4d92-825f-f1432d8a05da", // Наисильнейший
     "715bc0f9-febc-488e-bd9f-db1277b9b374", // бабич
     "facdf26c-6c65-4134-9179-d573c89bb468",  // хтерион
-    "e4becc3f-ce81-4827-9f15-1baf49c30ebc" // обилоид
+    "e4becc3f-ce81-4827-9f15-1baf49c30ebc", // обилоид
+    "790c83d1-054a-43d3-9902-55c2295e3d41" // гнойный
   ];
 
   const ADMIN_EMAILS = [
     "karim190511@gmail.com",
     "ivantyurin12@gmail.com",
     "ilacasin80@gmail.com",
-    "gleb13460@gmail.com"
+    "gleb13460@gmail.com",
+    "mihailkolob245@gmail.com"
   ];
 
   const supabase = window.supabase.createClient(
