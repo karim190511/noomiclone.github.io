@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="google-site-verification" content="fLuzzc5SoGCiKedeYbxysxK">
   <title>Global NoomiPlayer List</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=1.0.0">
 
   <style>
     .skin-upload-preview {
       display:block;width:150px;height:150px;object-fit:contain;
-      background:#171717;border-radius:12px;padding:10px;margin:12px 0;
+      background:#0b111c;border:1px solid rgba(136,198,255,.22);border-radius:12px;padding:10px;margin:12px 0;
     }
     .player-skin-image {
       width:100%;height:100%;object-fit:contain;display:block;
@@ -20,7 +20,7 @@
       font-size:12px;font-weight:bold;
     }
     .skin-upload-note {
-      font-size:12px;opacity:.7;margin-top:6px;
+      font-size:12px;opacity:.72;margin-top:6px;
     }
     .skin-placeholder {
       width:100%;height:100%;
@@ -41,28 +41,30 @@
     .badge-submissions {
       display:inline-flex;
       align-items:center;
-      background:#e53935;
+      background:linear-gradient(135deg, #e5384a, #b52132);
       color:#fff;
       font-size:10px;
-      font-weight:700;
-      letter-spacing:0.04em;
-      padding:2px 7px;
+      font-weight:800;
+      letter-spacing:0.05em;
+      padding:3px 8px;
       border-radius:999px;
-      line-height:1.3;
+      line-height:1.25;
       text-transform:uppercase;
+      box-shadow:0 4px 12px rgba(229,56,74,.25);
     }
     .badge-new {
       display:inline-flex;
       align-items:center;
-      background:#2e7d32;
+      background:linear-gradient(135deg, #2fb368, #1f7d47);
       color:#fff;
       font-size:10px;
-      font-weight:700;
-      letter-spacing:0.04em;
-      padding:2px 7px;
+      font-weight:800;
+      letter-spacing:0.05em;
+      padding:3px 8px;
       border-radius:999px;
-      line-height:1.3;
+      line-height:1.25;
       text-transform:uppercase;
+      box-shadow:0 4px 12px rgba(47,179,104,.25);
     }
 
     .submit-field-group {
@@ -85,7 +87,7 @@
       align-items:flex-start;
       gap:8px;
       font-size:12px;
-      line-height:1.4;
+      line-height:1.45;
       margin:12px 0;
       cursor:pointer;
     }
@@ -95,11 +97,11 @@
     }
 
     .profile-submission-card {
-      border:1px solid rgba(255,255,255,.12);
-      border-radius:10px;
-      padding:12px;
+      border:1px solid rgba(145,204,255,.16);
+      border-radius:12px;
+      padding:13px 14px;
       margin-bottom:10px;
-      background:rgba(255,255,255,.02);
+      background:rgba(13,22,36,.68);
     }
     .profile-submission-top {
       display:flex;
@@ -109,23 +111,27 @@
       margin-bottom:6px;
     }
     .submission-status-badge {
-      font-size:11px;
-      font-weight:700;
-      padding:2px 8px;
-      border-radius:6px;
+      font-size:10px;
+      font-weight:800;
+      letter-spacing:0.06em;
+      padding:3px 9px;
+      border-radius:999px;
       text-transform:uppercase;
     }
     .submission-status-pending {
-      background:rgba(255,193,7,.18);
-      color:#ffd54f;
+      background:rgba(245,196,81,.18);
+      color:#ffe082;
+      border:1px solid rgba(245,196,81,.35);
     }
     .submission-status-accepted {
-      background:rgba(46,125,50,.22);
-      color:#81c784;
+      background:rgba(47,179,104,.22);
+      color:#8ce9b1;
+      border:1px solid rgba(47,179,104,.38);
     }
     .submission-status-rejected {
-      background:rgba(229,57,53,.22);
-      color:#ef9a9a;
+      background:rgba(229,56,74,.22);
+      color:#ff9aa5;
+      border:1px solid rgba(229,56,74,.38);
     }
     .profile-submission-actions {
       display:flex;
@@ -134,24 +140,37 @@
     }
 
     .site-credits {
-      margin-top:22px;
+      margin-top:20px;
       padding-top:18px;
-      border-top:1px solid rgba(255,255,255,.12);
+      border-top:1px solid rgba(145,204,255,.14);
       display:flex;
       flex-direction:column;
-      gap:8px;
+      gap:7px;
       font-size:12px;
-      opacity:.75;
+      opacity:.85;
     }
     .site-credits p {
       margin:0;
+      letter-spacing:0.4px;
     }
     .site-credits a {
-      color:inherit;
+      color:#9ad1ff;
       text-decoration:none;
     }
     .site-credits a:hover {
       text-decoration:underline;
+    }
+    .site-version-badge {
+      display:inline-block;
+      margin-top:14px;
+      padding:5px 12px;
+      border-radius:999px;
+      font-size:11px;
+      font-weight:800;
+      letter-spacing:1.4px;
+      color:#ffe699;
+      background:rgba(245,196,81,.1);
+      border:1px solid rgba(245,196,81,.28);
     }
   </style>
 </head>
@@ -168,8 +187,8 @@
 
   <aside id="sideMenu" class="side-menu">
     <div class="menu-header">
-      <span>MENU</span>
-      <button id="closeMenuBtn">✕</button>
+      <span>WINTER MENU</span>
+      <button id="closeMenuBtn" aria-label="Close menu">✕</button>
     </div>
 
     <button id="homeMenuBtn" class="menu-item">Home</button>
@@ -190,6 +209,7 @@
       </div>
     </div>
 
+    <button id="infoMenuBtn" class="menu-item">Info</button>
     <button id="signInMenuBtn" class="menu-item">Sign in</button>
     <button id="signUpMenuBtn" class="menu-item">Sign up</button>
   </aside>
@@ -197,9 +217,9 @@
   <main>
     <section id="homePage" class="home-page">
       <section class="home-hero">
-        <div class="hero-tag">GLOBAL RANKING</div>
+        <div class="hero-tag">❄ WINTER RANKING EDITION</div>
         <h1>NOOMI<span>PLAYER LIST</span></h1>
-        <p>Global NoomiPlayer rankings.</p>
+        <p>Global NoomiPlayer rankings — holiday edition.</p>
 
         <div class="hero-buttons">
           <button id="exploreBtn" class="primary-btn">EXPLORE RANKING</button>
@@ -209,21 +229,21 @@
 
       <section class="home-info">
         <div class="info-card">
-          <span class="info-number">01</span>
+          <span class="info-number">01 ✦</span>
           <h3>PLAYER RANKING</h3>
-          <p>Players ranked by their points and achievements.</p>
+          <p>Players ranked by their points, firsts, and achievements.</p>
         </div>
 
         <div class="info-card">
-          <span class="info-number">02</span>
+          <span class="info-number">02 ❄</span>
           <h3>ELEMENTS</h3>
-          <p>Explore the element lists and their creators.</p>
+          <p>Explore all element lists, including SUPRA, and their creators.</p>
         </div>
 
         <div class="info-card">
-          <span class="info-number">03</span>
+          <span class="info-number">03 🎁</span>
           <h3>SUBMISSIONS</h3>
-          <p>Submit your records for review.</p>
+          <p>Submit your records for review and climb the leaderboard.</p>
         </div>
       </section>
     </section>
@@ -233,7 +253,7 @@
 
       <div class="list-heading">
         <div>
-          <div class="hero-tag">GLOBAL DATABASE</div>
+          <div class="hero-tag">WINTER DATABASE</div>
           <h1 id="listTitle">PLAYER RANKING</h1>
         </div>
       </div>
@@ -296,6 +316,7 @@
           <button id="korbutBtn" class="element-list-btn" data-list="korbut">KORBUT</button>
           <button id="gingerBtn" class="element-list-btn" data-list="ginger">GINGER</button>
           <button id="perelyotyBtn" class="element-list-btn" data-list="perelyoty">PERELYOTY</button>
+          <button id="supraBtn" class="element-list-btn" data-list="supra">SUPRA</button>
         </div>
 
         <div class="toolbar">
@@ -332,6 +353,31 @@
     </section>
   </main>
 
+  <!-- INFO MODAL -->
+  <div id="infoModal" class="modal hidden">
+    <div class="modal-box info-box">
+      <button class="modal-close" data-close="infoModal">✕</button>
+      <div class="modal-tag">PROJECT INFO</div>
+      <h2>ABOUT NOOMILIST</h2>
+
+      <div class="info-modal-card">
+        <h3>DEVELOPERS & TEAM</h3>
+        <p><strong>Created by:</strong> Cursed</p>
+        <p><strong>Contributors:</strong> YuFy, Наисильнейший</p>
+      </div>
+
+      <div class="info-modal-card">
+        <h3>CONTACT & COLLABORATION</h3>
+        <p>For questions, partnership, or support: <a href="mailto:karim190511@gmail.com">karim190511@gmail.com</a></p>
+      </div>
+
+      <div class="info-modal-card">
+        <h3>BUILD & SEASON</h3>
+        <p>Version: <strong>1.0.0</strong> · New Year Winter Edition</p>
+      </div>
+    </div>
+  </div>
+
   <!-- AUTH -->
   <div id="authModal" class="modal hidden">
     <div class="modal-box">
@@ -356,7 +402,7 @@
   <div id="profileModal" class="modal hidden">
     <div class="modal-box profile-box">
       <button class="modal-close" data-close="profileModal">✕</button>
-      <div class="modal-tag">PLAYER PROFILE</div>
+      <div class="modal-tag">❄ PLAYER DOSSIER</div>
       <div id="profileContent"></div>
     </div>
   </div>
@@ -410,6 +456,7 @@
             <option value="korbut">KORBUT</option>
             <option value="ginger">GINGER</option>
             <option value="perelyoty">PERELYOTY</option>
+            <option value="supra">SUPRA</option>
           </select>
         </div>
 
@@ -512,6 +559,7 @@
             <option value="korbut">KORBUT</option>
             <option value="ginger">GINGER</option>
             <option value="perelyoty">PERELYOTY</option>
+            <option value="supra">SUPRA</option>
           </select>
 
           <input id="adminElementName" type="text" placeholder="Element name" required>
@@ -547,6 +595,7 @@
             <option value="korbut">KORBUT</option>
             <option value="ginger">GINGER</option>
             <option value="perelyoty">PERELYOTY</option>
+            <option value="supra">SUPRA</option>
           </select>
 
           <label for="swapElementA">FIRST ELEMENT</label>
@@ -589,9 +638,11 @@
       <p>Принимали участие: YuFy, Наисильнейший</p>
       <p>Сотрудничество: <a href="mailto:karim190511@gmail.com">karim190511@gmail.com</a></p>
     </div>
+
+    <div class="site-version-badge">v1.0.0</div>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./script.js?v=25"></script>
+  <script src="./script.js?v=1.0.0"></script>
 </body>
 </html>
