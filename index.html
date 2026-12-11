@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="google-site-verification" content="fLuzzc5SoGCiKedeYbxysxK">
   <title>Global NoomiPlayer List</title>
-  <link rel="stylesheet" href="style.css?v=1.0.1">
+  <link rel="stylesheet" href="style.css?v=1.0.2">
 
   <style>
     .skin-upload-preview {
@@ -81,6 +81,15 @@
     .submit-field-group input[type="url"],
     .submit-field-group textarea {
       width:100%;
+    }
+    .video-source-toggle {
+      display:flex;
+      gap:8px;
+      margin-bottom:10px;
+    }
+    .video-source-btn {
+      flex:1;
+      padding:10px 12px;
     }
     .submit-rules-label {
       display:flex;
@@ -272,7 +281,7 @@
             <span class="info-icon">🎁</span>
           </div>
           <h3>SUBMISSIONS</h3>
-          <p>Submit your TikTok recordings for moderation and unlock direct links in your profile.</p>
+          <p>Submit TikTok links or upload videos from gallery for moderation and unlock direct links in your profile.</p>
         </div>
       </section>
     </section>
@@ -502,8 +511,33 @@
         </div>
 
         <div class="submit-field-group">
-          <label for="submissionVideo">VIDEO URL</label>
-          <input id="submissionVideo" type="url" placeholder="TikTok video URL" required>
+          <label>VIDEO SOURCE</label>
+          <div class="video-source-toggle">
+            <button
+              type="button"
+              id="sourceLinkBtn"
+              class="secondary-btn video-source-btn"
+              style="border-color:rgba(245,196,81,0.65);color:#fff;"
+            >TIKTOK LINK</button>
+            <button
+              type="button"
+              id="sourceGalleryBtn"
+              class="secondary-btn video-source-btn"
+            >FROM GALLERY</button>
+          </div>
+
+          <div id="videoLinkInputGroup">
+            <input id="submissionVideo" type="url" placeholder="TikTok video URL">
+          </div>
+
+          <div id="videoGalleryInputGroup" class="hidden">
+            <input
+              id="submissionVideoFile"
+              type="file"
+              accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
+            >
+            <p class="skin-upload-note">MP4, MOV or WEBM from gallery. Maximum 50 MB.</p>
+          </div>
         </div>
 
         <div class="submit-field-group">
@@ -672,6 +706,6 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./script.js?v=1.0.1"></script>
+  <script src="./script.js?v=1.0.2"></script>
 </body>
 </html>
