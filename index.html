@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="google-site-verification" content="fLuzzc5SoGCiKedeYbxysxK">
   <title>Global NoomiPlayer List</title>
-  <link rel="stylesheet" href="style.css?v=1.0.0">
+  <link rel="stylesheet" href="style.css?v=1.0.1">
 
   <style>
     .skin-upload-preview {
@@ -217,33 +217,62 @@
   <main>
     <section id="homePage" class="home-page">
       <section class="home-hero">
-        <div class="hero-tag">❄ WINTER RANKING EDITION</div>
+        <div class="hero-season-pill">❄ WINTER SEASON · NEW YEAR EDITION</div>
         <h1>NOOMI<span>PLAYER LIST</span></h1>
-        <p>Global NoomiPlayer rankings — holiday edition.</p>
+        <p>Official global leaderboard for NoomiPlayer tricks, categories, and verified completions.</p>
 
         <div class="hero-buttons">
           <button id="exploreBtn" class="primary-btn">EXPLORE RANKING</button>
-          <button id="submitRecordBtn" class="secondary-btn">SUBMIT A RECORD</button>
+          <button id="heroElementsBtn" class="secondary-btn">BROWSE ELEMENTS</button>
+          <button id="submitRecordBtn" class="secondary-btn hero-submit-btn">SUBMIT A RECORD</button>
+        </div>
+
+        <div class="hero-metrics">
+          <div class="hero-metric">
+            <strong id="heroPlayersCount">—</strong>
+            <span>RANKED PLAYERS</span>
+          </div>
+          <div class="hero-metric">
+            <strong id="heroElementsCount">—</strong>
+            <span>VERIFIED ELEMENTS</span>
+          </div>
+          <div class="hero-metric">
+            <strong>10</strong>
+            <span>CATEGORIES</span>
+          </div>
+          <div class="hero-metric">
+            <strong>v1.0.0</strong>
+            <span>WINTER BUILD</span>
+          </div>
         </div>
       </section>
 
       <section class="home-info">
         <div class="info-card">
-          <span class="info-number">01 ✦</span>
+          <div class="info-card-top">
+            <span class="info-number">01 · LEADERBOARD</span>
+            <span class="info-icon">🏆</span>
+          </div>
           <h3>PLAYER RANKING</h3>
-          <p>Players ranked by their points, firsts, and achievements.</p>
+          <p>Players ranked by total points, first records, and hardest completed elements.</p>
         </div>
 
         <div class="info-card">
-          <span class="info-number">02 ❄</span>
-          <h3>ELEMENTS</h3>
-          <p>Explore all element lists, including SUPRA, and their creators.</p>
+          <div class="info-card-top">
+            <span class="info-number">02 · DATABASE</span>
+            <span class="info-icon">❄</span>
+          </div>
+          <h3>ELEMENTS & SUPRA</h3>
+          <p>Browse all 10 element categories including Gradusy, Perelyoty, and the new SUPRA list.</p>
         </div>
 
         <div class="info-card">
-          <span class="info-number">03 🎁</span>
+          <div class="info-card-top">
+            <span class="info-number">03 · VERIFICATION</span>
+            <span class="info-icon">🎁</span>
+          </div>
           <h3>SUBMISSIONS</h3>
-          <p>Submit your records for review and climb the leaderboard.</p>
+          <p>Submit your TikTok recordings for moderation and unlock direct links in your profile.</p>
         </div>
       </section>
     </section>
@@ -643,6 +672,6 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./script.js?v=1.0.0"></script>
+  <script src="./script.js?v=1.0.1"></script>
 </body>
 </html>
