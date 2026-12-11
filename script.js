@@ -7,7 +7,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRmcnp6aHN3bG5tdGpzbnlvbXFrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NzgzNjAsImV4cCI6MjExMTQ1NDM2MH0.r3cX_TihWqW-A3Y5ZfWE4MfLkVAETBtsKzIYV-6WE1U";
 
   const SKIN_BUCKET = "player-skins";
+  const SUBMISSION_VIDEO_BUCKET = "submission-videos";
   const MAX_SKIN_SIZE = 5 * 1024 * 1024;
+  const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
   const NEW_PLAYER_DAYS = 3;
 
   const ADMIN_UIDS = [
@@ -42,6 +44,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let authMode = "signin";
   let currentProfilePlayer = null;
   let submissionRefreshInterval = null;
+  let submissionVideoMode = "link"; // "link" | "gallery"
 
   // ==========================================
   // LISTS
@@ -171,7 +174,14 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!value) return null;
 
     try {
-      const url = new URL(String(value).trim());
+      let input = String(value).trim();
+      if (!input) return null;
+
+      if (!/^https?:\/\//i.test(input)) {
+        input = "https://" + input;
+      }
+
+      const url = new URL(input);
 
       if (!["https:", "http:"].includes(url.protocol)) {
         return null;
@@ -529,7 +539,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==========================================
-  // SKINS
+  // SKINS & GALLERY VIDEO UPLOAD
   // ==========================================
 
   function validateSkin(file) {
@@ -544,6 +554,75 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     return null;
+  }
+
+  function validateGalleryVideo(file) {
+    if (!file) return "Choose a video from gallery first.";
+
+    const allowedTypes = ["video/mp4", "video/quicktime", "video/webm"];
+    const ext = String(file.name || "").split(".").pop()?.toLowerCase();
+    const validType = allowedTypes.includes(file.type) || ["mp4", "mov", "webm"].includes(ext);
+
+    if (!validType) {
+      return "Only MP4, MOV and WEBM videos are supported.";
+    }
+
+    if (file.size > MAX_VIDEO_SIZE) {
+      return "Video must be smaller than 50 MB.";
+    }
+
+    return null;
+  }
+
+  async function uploadSubmissionVideo(userId, file) {
+    const validationError = validateGalleryVideo(file);
+    if (validationError) throw new Error(validationError);
+
+    const extFromName = String(file.name || "").split(".").pop()?.toLowerCase();
+    const extMap = {
+      "video/mp4": "mp4",
+      "video/quicktime": "mov",
+      "video/webm": "webm"
+    };
+    const ext = extMap[file.type] || (["mp4", "mov", "webm"].includes(extFromName) ? extFromName : "mp4");
+    const contentType = file.type || (ext === "mov" ? "video/quicktime" : `video/${ext}`);
+    const filePath = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+
+    let { error } = await supabase.storage
+      .from(SUBMISSION_VIDEO_BUCKET)
+      .upload(filePath, file, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType
+      });
+
+    if (error && /bucket not found/i.test(error.message || "")) {
+      await supabase.storage.createBucket(SUBMISSION_VIDEO_BUCKET, { public: true }).catch(() => {});
+      const retry = await supabase.storage
+        .from(SUBMISSION_VIDEO_BUCKET)
+        .upload(filePath, file, {
+          cacheControl: "3600",
+          upsert: false,
+          contentType
+        });
+      error = retry.error;
+    }
+
+    if (error) {
+      throw new Error(
+        `Video upload failed (${SUBMISSION_VIDEO_BUCKET}): ${error.message}`
+      );
+    }
+
+    const { data } = supabase.storage
+      .from(SUBMISSION_VIDEO_BUCKET)
+      .getPublicUrl(filePath);
+
+    if (!data?.publicUrl) {
+      throw new Error("Could not get public video URL.");
+    }
+
+    return data.publicUrl;
   }
 
   async function uploadPlayerSkin(playerId, file) {
@@ -992,6 +1071,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("homeMenuBtn").addEventListener("click", openHome);
   $("backHomeBtn").addEventListener("click", openHome);
   $("exploreBtn").addEventListener("click", openPlayers);
+  $("heroElementsBtn")?.addEventListener("click", openElements);
   $("playersMenuBtn").addEventListener("click", openPlayers);
   $("elementsMenuBtn").addEventListener("click", openElements);
 
@@ -1159,8 +1239,65 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==========================================
-  // SUBMIT A RECORD
+  // SUBMIT A RECORD (TIKTOK LINK OR GALLERY)
   // ==========================================
+
+  function setSubmissionVideoMode(mode) {
+    submissionVideoMode = mode === "gallery" ? "gallery" : "link";
+
+    const linkBtn = $("sourceLinkBtn");
+    const galleryBtn = $("sourceGalleryBtn");
+    const linkGroup = $("videoLinkInputGroup");
+    const galleryGroup = $("videoGalleryInputGroup");
+    const linkInput = $("submissionVideo");
+    const fileInput = $("submissionVideoFile");
+
+    if (submissionVideoMode === "link") {
+      if (linkBtn) {
+        linkBtn.style.borderColor = "rgba(245,196,81,0.65)";
+        linkBtn.style.color = "#fff";
+      }
+      if (galleryBtn) {
+        galleryBtn.style.borderColor = "";
+        galleryBtn.style.color = "";
+      }
+      linkGroup?.classList.remove("hidden");
+      galleryGroup?.classList.add("hidden");
+      if (fileInput) fileInput.value = "";
+    } else {
+      if (galleryBtn) {
+        galleryBtn.style.borderColor = "rgba(245,196,81,0.65)";
+        galleryBtn.style.color = "#fff";
+      }
+      if (linkBtn) {
+        linkBtn.style.borderColor = "";
+        linkBtn.style.color = "";
+      }
+      galleryGroup?.classList.remove("hidden");
+      linkGroup?.classList.add("hidden");
+      if (linkInput) linkInput.value = "";
+    }
+  }
+
+  $("sourceLinkBtn")?.addEventListener("click", () => {
+    setSubmissionVideoMode("link");
+    message("submissionMessage", "");
+  });
+
+  $("sourceGalleryBtn")?.addEventListener("click", () => {
+    setSubmissionVideoMode("gallery");
+    message("submissionMessage", "");
+  });
+
+  $("submissionVideoFile")?.addEventListener("change", () => {
+    const file = $("submissionVideoFile").files?.[0];
+    if (!file) return;
+    const err = validateGalleryVideo(file);
+    if (err) {
+      alert(err);
+      $("submissionVideoFile").value = "";
+    }
+  });
 
   function populateSubmissionElements(category) {
     const select = $("submissionElementSelect");
@@ -1226,6 +1363,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     $("submitRecordForm").reset();
+    setSubmissionVideoMode("link");
     populateSubmissionElements("");
     message("submissionMessage", "");
     openModal("submitModal");
@@ -1246,6 +1384,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const isOther = selectedValue === "__other__";
     const otherElementName = $("submissionOtherElement").value.trim();
     const rawVideoUrl = $("submissionVideo").value.trim();
+    const galleryFile = $("submissionVideoFile")?.files?.[0] || null;
     const notes = $("submissionNotes").value.trim();
     const rulesAccepted = Boolean($("submissionRulesAgree").checked);
 
@@ -1289,30 +1428,49 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    const videoUrl = safeVideoUrl(rawVideoUrl);
+    let videoUrl = null;
 
-    if (!videoUrl) {
-      message("submissionMessage", "Enter a valid video URL.");
-      return;
-    }
+    if (submissionVideoMode === "gallery") {
+      const fileError = validateGalleryVideo(galleryFile);
+      if (fileError) {
+        message("submissionMessage", fileError);
+        return;
+      }
+    } else {
+      videoUrl = safeVideoUrl(rawVideoUrl);
 
-    const videoHost = new URL(videoUrl).hostname.toLowerCase();
+      if (!videoUrl) {
+        message("submissionMessage", "Enter a valid TikTok video URL or switch to From gallery.");
+        return;
+      }
 
-    if (
-      videoHost !== "tiktok.com" &&
-      !videoHost.endsWith(".tiktok.com")
-    ) {
-      message("submissionMessage", "Please enter a TikTok video link.");
-      return;
+      const videoHost = new URL(videoUrl).hostname.toLowerCase();
+
+      if (
+        videoHost !== "tiktok.com" &&
+        !videoHost.endsWith(".tiktok.com")
+      ) {
+        message("submissionMessage", "Please enter a TikTok video link or upload a video from gallery.");
+        return;
+      }
     }
 
     const submitButton = $("submitRecordForm")
       .querySelector('button[type="submit"]');
 
     submitButton.disabled = true;
-    message("submissionMessage", "Submitting...");
 
     try {
+      if (submissionVideoMode === "gallery") {
+        message("submissionMessage", "Uploading video from gallery...");
+        videoUrl = await uploadSubmissionVideo(currentUser.id, galleryFile);
+      }
+
+      message("submissionMessage", "Submitting...");
+
+      const sourcePrefix = submissionVideoMode === "gallery" ? "[Gallery Video]" : "[TikTok Link]";
+      const fullNotes = notes ? `${sourcePrefix} ${notes}` : sourcePrefix;
+
       const submission = {
         user_id: currentUser.id,
         username: getUsername(currentUser),
@@ -1323,7 +1481,7 @@ document.addEventListener("DOMContentLoaded", () => {
         is_other: isOther,
         tiktok: videoUrl,
         video_url: videoUrl,
-        notes: notes || null,
+        notes: fullNotes,
         status: "pending"
       };
 
@@ -1339,9 +1497,7 @@ document.addEventListener("DOMContentLoaded", () => {
           element_name: elementName,
           tiktok: videoUrl,
           video_url: videoUrl,
-          notes: notes
-            ? `[${listNames[category]}${isOther ? " / Другое" : ""}] ${notes}`
-            : `[${listNames[category]}${isOther ? " / Другое" : ""}]`,
+          notes: `[${listNames[category]}${isOther ? " / Другое" : ""}] ${fullNotes}`,
           status: "pending"
         };
 
@@ -1353,6 +1509,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       $("submitRecordForm").reset();
+      setSubmissionVideoMode("link");
       populateSubmissionElements("");
 
       message(
@@ -1545,6 +1702,15 @@ document.addEventListener("DOMContentLoaded", () => {
   // LOAD DATA
   // ==========================================
 
+  function updateHeroMetrics() {
+    if ($("heroPlayersCount")) {
+      $("heroPlayersCount").textContent = String(players.length);
+    }
+    if ($("heroElementsCount")) {
+      $("heroElementsCount").textContent = String(elements.length);
+    }
+  }
+
   async function loadData() {
     const [playerResult, elementResult, submissionResult] = await Promise.all([
       supabase.from("noomi_players").select("*"),
@@ -1574,6 +1740,7 @@ document.addEventListener("DOMContentLoaded", () => {
     players = playerResult.data || [];
     elements = elementResult.data || [];
 
+    updateHeroMetrics();
     syncCategoryOptions();
     renderAdminSubmissionsSummary();
     renderSwapPlayerOptions();
@@ -1743,23 +1910,31 @@ document.addEventListener("DOMContentLoaded", () => {
     const targetElementName = normalizeName(element?.name);
     const targetElementId = completion?.element_id ? String(completion.element_id) : "";
 
-    const matchedSub = (playerSubmissions || []).find(sub => {
-      const status = String(sub.status || "").toLowerCase();
-      if (status !== "accepted") return false;
-
+    const subs = Array.isArray(playerSubmissions) ? playerSubmissions : [];
+    const matchByElement = sub => {
       if (targetElementId && sub.element_id && String(sub.element_id) === targetElementId) {
         return true;
       }
-
       const subName = normalizeName(sub.element_name || sub.element);
       return Boolean(targetElementName && subName && subName === targetElementName);
-    });
+    };
 
-    if (matchedSub) {
-      return safeVideoUrl(matchedSub.video_url || matchedSub.tiktok);
+    const acceptedSub = subs.find(
+      sub => String(sub.status || "").toLowerCase() === "accepted" && matchByElement(sub)
+    );
+    if (acceptedSub) {
+      const url = safeVideoUrl(acceptedSub.video_url || acceptedSub.tiktok);
+      if (url) return url;
     }
 
-    return null;
+    const anySubWithVideo = subs.find(
+      sub => matchByElement(sub) && safeVideoUrl(sub.video_url || sub.tiktok)
+    );
+    if (anySubWithVideo) {
+      return safeVideoUrl(anySubWithVideo.video_url || anySubWithVideo.tiktok);
+    }
+
+    return safeVideoUrl(element?.video_url);
   }
 
   async function applyAcceptedSubmission({ submission, player, matchedElement, customCategory }) {
@@ -1995,11 +2170,11 @@ document.addEventListener("DOMContentLoaded", () => {
         <h4>✦ ${escapeHTML(group.title)}</h4>
         <div class="completed-elements">
           ${group.elements.map(item => `
-            <span class="completed-element-item">
+            <span class="completed-element-item ${item.videoUrl ? "has-video" : ""}">
               ${item.videoUrl
                 ? `<a href="${escapeHTML(item.videoUrl)}"
                      target="_blank" rel="noopener noreferrer">
-                     ${escapeHTML(item.element.name)}
+                     ${escapeHTML(item.element.name)} ↗
                    </a>`
                 : `<span>${escapeHTML(item.element.name)}</span>`}
               ${isAdmin() ? `
@@ -2391,14 +2566,15 @@ document.addEventListener("DOMContentLoaded", () => {
           $("profileElementSelect").selectedOptions
         ).map(option => option.value);
 
-        const videoUrl = $("profileCompletionVideo").value.trim();
+        const rawVideo = $("profileCompletionVideo").value.trim();
+        const videoUrl = rawVideo ? safeVideoUrl(rawVideo) : null;
 
         if (!selectedIds.length) {
           message("profileCompletionMessage", "Select at least one element.");
           return;
         }
 
-        if (videoUrl && !safeVideoUrl(videoUrl)) {
+        if (rawVideo && !videoUrl) {
           message(
             "profileCompletionMessage",
             "Please enter a valid HTTP or HTTPS URL."
