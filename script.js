@@ -56,7 +56,8 @@ document.addEventListener("DOMContentLoaded", () => {
     eger: "EGER",
     korbut: "KORBUT",
     ginger: "GINGER",
-    perelyoty: "PERELYOTY"
+    perelyoty: "PERELYOTY",
+    supra: "SUPRA"
   };
 
   const listOrder = [
@@ -68,10 +69,11 @@ document.addEventListener("DOMContentLoaded", () => {
     "eger",
     "korbut",
     "ginger",
-    "perelyoty"
+    "perelyoty",
+    "supra"
   ];
 
-  function ensureCategoryOption(selectId, value = "perelyoty", label = "PERELYOTY") {
+  function ensureCategoryOption(selectId, value, label) {
     const select = $(selectId);
     if (!select) return;
 
@@ -84,9 +86,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  ensureCategoryOption("adminElementList", "perelyoty", "PERELYOTY");
-  ensureCategoryOption("submissionCategory", "perelyoty", "PERELYOTY");
-  ensureCategoryOption("swapElementList", "perelyoty", "PERELYOTY");
+  function syncCategoryOptions() {
+    const selectIds = ["adminElementList", "submissionCategory", "swapElementList"];
+    listOrder.forEach(key => {
+      const label = listNames[key];
+      selectIds.forEach(id => ensureCategoryOption(id, key, label));
+    });
+  }
+
+  syncCategoryOptions();
 
   // ==========================================
   // HELPERS
@@ -368,10 +376,6 @@ document.addEventListener("DOMContentLoaded", () => {
     return submissions.filter(
       sub => belongsToPlayer(sub, player) && isPendingSubmission(sub)
     ).length;
-  }
-
-  function getPlayerSubmissionsCount(player) {
-    return getPlayerPendingSubmissionsCount(player);
   }
 
   function isNewPlayer(player) {
@@ -991,6 +995,11 @@ document.addEventListener("DOMContentLoaded", () => {
   $("playersMenuBtn").addEventListener("click", openPlayers);
   $("elementsMenuBtn").addEventListener("click", openElements);
 
+  $("infoMenuBtn")?.addEventListener("click", () => {
+    closeMenu();
+    openModal("infoModal");
+  });
+
   $("listsMenuBtn").addEventListener("click", () => {
     $("listsSubmenu").classList.toggle("hidden");
   });
@@ -1041,7 +1050,8 @@ document.addEventListener("DOMContentLoaded", () => {
     eger: "egerBtn",
     korbut: "korbutBtn",
     ginger: "gingerBtn",
-    perelyoty: "perelyotyBtn"
+    perelyoty: "perelyotyBtn",
+    supra: "supraBtn"
   };
 
   Object.entries(elementListButtons).forEach(([type, buttonId]) => {
@@ -1564,6 +1574,7 @@ document.addEventListener("DOMContentLoaded", () => {
     players = playerResult.data || [];
     elements = elementResult.data || [];
 
+    syncCategoryOptions();
     renderAdminSubmissionsSummary();
     renderSwapPlayerOptions();
     renderSwapElementOptions();
@@ -1624,7 +1635,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       return `
         <div class="podium-card podium-${rank}">
-          <div class="podium-rank">TOP ${rank}</div>
+          <div class="podium-rank">❄ TOP ${rank}</div>
           <div class="podium-name">${escapeHTML(player.name)}${renderPlayerBadgesHTML(player)}</div>
           <div class="podium-points">${Number(player.points || 0)} POINTS</div>
         </div>
@@ -1901,9 +1912,9 @@ document.addEventListener("DOMContentLoaded", () => {
     $("profileContent").innerHTML = `
       <div class="profile-header">
         <h2>${escapeHTML(player.name)}${renderPlayerBadgesHTML(player)}</h2>
-        <p>GLOBAL RANK #${playerRank(player)}</p>
+        <p>❄ GLOBAL RANK #${playerRank(player)}</p>
       </div>
-      <p class="empty-state">Loading profile data...</p>
+      <p class="empty-state">Loading winter profile data...</p>
     `;
 
     const [completionsRes, submissionsRes] = await Promise.all([
@@ -1981,7 +1992,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const completionHTML = completionGroups.map(group => `
       <div class="completed-group">
-        <h4>${escapeHTML(group.title)}</h4>
+        <h4>✦ ${escapeHTML(group.title)}</h4>
         <div class="completed-elements">
           ${group.elements.map(item => `
             <span class="completed-element-item">
@@ -2006,7 +2017,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const submissionsHTML = `
       <div class="profile-elements-section" id="profileSubmissionsSection">
         <h3>SUBMISSIONS · ${playerSubmissions.length}</h3>
-        <p style="font-size:12px;opacity:0.75;margin:4px 0 10px;">
+        <p style="font-size:12px;opacity:0.78;margin:4px 0 12px;">
           Pending: <strong>${playerPendingCount}</strong> · Total: <strong>${playerSubmissions.length}</strong>
         </p>
         ${playerSubmissions.length ? playerSubmissions.map(sub => {
@@ -2028,7 +2039,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <div>
                   <strong>${escapeHTML(elName)}</strong>
                   ${categoryInfo.label
-                    ? `<span style="display:inline-block;margin-left:8px;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:700;background:rgba(255,255,255,.08);color:rgba(255,255,255,.85);">
+                    ? `<span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:800;background:rgba(105,183,255,.14);border:1px solid rgba(105,183,255,.28);color:#cbe7ff;">
                         ${escapeHTML(categoryInfo.label)}${categoryInfo.isOther ? " · ДРУГОЕ" : ""}
                       </span>`
                     : ""}
@@ -2037,7 +2048,7 @@ document.addEventListener("DOMContentLoaded", () => {
                   ${escapeHTML(statusLabel)}
                 </span>
               </div>
-              <p style="font-size:12px;opacity:0.75;margin:4px 0;">
+              <p style="font-size:12px;opacity:0.78;margin:4px 0;">
                 Category: <strong>${escapeHTML(categoryInfo.label || "Not specified")}${categoryInfo.isOther ? " (Другое)" : ""}</strong> · Submitted: ${escapeHTML(timeAgo(sub.created_at))}
               </p>
               ${cleanNotes ? `<p style="font-size:12px;margin:4px 0;">${escapeHTML(cleanNotes)}</p>` : ""}
@@ -2115,7 +2126,7 @@ document.addEventListener("DOMContentLoaded", () => {
     $("profileContent").innerHTML = `
       <div class="profile-header">
         <h2>${escapeHTML(player.name)}${renderPlayerBadgesHTML(player)}</h2>
-        <p>GLOBAL RANK #${rank}</p>
+        <p>❄ GLOBAL RANK #${rank}</p>
       </div>
 
       <div class="profile-stats">
@@ -2218,7 +2229,7 @@ document.addEventListener("DOMContentLoaded", () => {
               }).join("")}
             </select>
 
-            <p style="font-size:12px;opacity:0.7;margin-top:8px;">
+            <p style="font-size:12px;opacity:0.72;margin-top:8px;">
               ✓ ADDED = already recorded. + NOT COMPLETED = available to add.
             </p>
 
@@ -2632,7 +2643,7 @@ document.addEventListener("DOMContentLoaded", () => {
         ` : ""}
       </div>
 
-      <button class="secondary-btn" id="elementProfileBackBtn">
+      <button class="secondary-btn" id="elementProfileBackBtn" style="margin-top:16px;">
         CLOSE
       </button>
     `;
@@ -2951,10 +2962,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("adminPanelBtn").addEventListener("click", async () => {
     if (!isAdmin()) return;
 
-    ensureCategoryOption("adminElementList", "perelyoty", "PERELYOTY");
-    ensureCategoryOption("submissionCategory", "perelyoty", "PERELYOTY");
-    ensureCategoryOption("swapElementList", "perelyoty", "PERELYOTY");
-
+    syncCategoryOptions();
     renderAdminSubmissionsSummary();
     renderSwapPlayerOptions();
     renderSwapElementOptions();
