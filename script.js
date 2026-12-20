@@ -113,6 +113,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }[char]));
   }
 
+  function renderRejectReason(reason) {
+    const text = String(reason || "").trim();
+    if (!text) return "";
+    return `<div class="reject-reason-box"><strong>Reason:</strong> ${escapeHTML(text)}</div>`;
+  }
+
   function show(id) {
     $(id)?.classList.remove("hidden");
   }
@@ -131,12 +137,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.addEventListener("click", event => {
     const closeButton = event.target.closest("[data-close]");
-
     if (!closeButton) return;
 
     const modalId = closeButton.dataset.close;
     const modal = $(modalId);
-
     if (!modal) return;
 
     closeModal(modalId);
@@ -182,11 +186,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       const url = new URL(input);
-
-      if (!["https:", "http:"].includes(url.protocol)) {
-        return null;
-      }
-
+      if (!["https:", "http:"].includes(url.protocol)) return null;
       return url.href;
     } catch {
       return null;
@@ -198,19 +198,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     try {
       let input = String(value).trim();
+      if (!input) return null;
 
       if (!/^https?:\/\//i.test(input)) {
         input = "https://" + input;
       }
 
       const url = new URL(input);
-
-      if (!["https:", "http:"].includes(url.protocol)) {
-        return null;
-      }
+      if (!["https:", "http:"].includes(url.protocol)) return null;
 
       const host = url.hostname.toLowerCase();
-
       if (
         host !== "tiktok.com" &&
         host !== "www.tiktok.com" &&
@@ -219,10 +216,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return null;
       }
 
-      if (!/^\/@[\w.-]+\/?$/.test(url.pathname)) {
-        return null;
-      }
-
+      if (!/^\/@[\w.-]+\/?$/.test(url.pathname)) return null;
       return `https://www.tiktok.com${url.pathname.replace(/\/$/, "")}`;
     } catch {
       return null;
@@ -251,9 +245,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const matchedEntry = Object.entries(listNames).find(([, label]) =>
         notesStr.toUpperCase().includes(`[${label}`)
       );
-      if (matchedEntry) {
-        key = matchedEntry[0];
-      }
+      if (matchedEntry) key = matchedEntry[0];
     }
 
     if (!isOther && /\/\s*Другое/i.test(notesStr)) {
@@ -380,6 +372,139 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
   }
 
+  function renderAdminSubmissionsQueue() {
+    const container = $("adminSubmissionsQueue");
+    if (!container) return;
+
+    if (!isAdmin()) {
+      container.innerHTML = `<p class="empty-state">Admin access required.</p>`;
+      return;
+    }
+
+    const pendingSubs = (submissions || []).filter(sub => isPendingSubmission(sub));
+
+    if (!pendingSubs.length) {
+      container.innerHTML = `<p class="empty-state">No pending submissions.</p>`;
+      return;
+    }
+
+    container.innerHTML = pendingSubs.map(sub => {
+      const videoUrl = safeVideoUrl(sub.video_url || sub.tiktok);
+      const categoryInfo = getSubmissionCategoryInfo(sub);
+      const elName = sub.element_name || sub.element || "Unknown element";
+      const cleanNotes = formatSubmissionNotes(sub.notes);
+
+      return `
+        <div class="admin-submission-card" data-sub-id="${escapeHTML(sub.id)}">
+          <div>
+            <strong>${escapeHTML(sub.username || "Player")}</strong> —
+            <span>${escapeHTML(elName)}</span>
+            ${categoryInfo.label ? ` <em>(${escapeHTML(categoryInfo.label)})</em>` : ""}
+          </div>
+          <div style="font-size:12px;opacity:.78;margin-top:4px;">
+            ${escapeHTML(timeAgo(sub.created_at))}
+            ${videoUrl ? ` · <a href="${escapeHTML(videoUrl)}" target="_blank" rel="noopener noreferrer">OPEN VIDEO</a>` : ""}
+          </div>
+          ${cleanNotes ? `<div style="font-size:12px;opacity:.85;margin-top:4px;">${escapeHTML(cleanNotes)}</div>` : ""}
+          <input
+            type="text"
+            class="admin-reject-input"
+            placeholder="Reason for rejection (visible to player)..."
+          >
+          <div class="admin-mod-actions">
+            <button type="button" class="primary-btn admin-approve-btn" data-sub-id="${escapeHTML(sub.id)}">ACCEPT</button>
+            <button type="button" class="danger-btn admin-reject-btn" data-sub-id="${escapeHTML(sub.id)}">REJECT WITH REASON</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    container.querySelectorAll(".admin-approve-btn").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        if (!isAdmin()) return;
+        const subId = btn.dataset.subId;
+        const targetSub = submissions.find(s => String(s.id) === String(subId));
+        if (!targetSub) return;
+
+        const player = players.find(p => belongsToPlayer(targetSub, p));
+        const card = btn.closest(".admin-submission-card");
+        card?.querySelectorAll("button").forEach(b => (b.disabled = true));
+        btn.textContent = "APPROVING...";
+        message("adminModerationMessage", "Approving submission...");
+
+        try {
+          if (player) {
+            const matchedElement = targetSub.element_id
+              ? elements.find(e => String(e.id) === String(targetSub.element_id)) || null
+              : null;
+
+            await applyAcceptedSubmission({
+              submission: targetSub,
+              player,
+              matchedElement,
+              customCategory: getSubmissionCategoryInfo(targetSub).key
+            });
+          }
+
+          const { error } = await supabase
+            .from("noomi_submissions")
+            .update({ status: "accepted", reject_reason: null })
+            .eq("id", subId);
+
+          if (error) throw error;
+
+          message("adminModerationMessage", "Submission accepted.");
+          await loadData();
+        } catch (err) {
+          console.error("Admin approve error:", err);
+          message("adminModerationMessage", "Error: " + err.message);
+          card?.querySelectorAll("button").forEach(b => (b.disabled = false));
+          btn.textContent = "ACCEPT";
+        }
+      });
+    });
+
+    container.querySelectorAll(".admin-reject-btn").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        if (!isAdmin()) return;
+        const subId = btn.dataset.subId;
+        const card = btn.closest(".admin-submission-card");
+        const reasonInput = card?.querySelector(".admin-reject-input");
+        const reason = String(reasonInput?.value || "").trim();
+
+        if (!reason) {
+          message("adminModerationMessage", "Write a Reason before rejecting.");
+          reasonInput?.focus();
+          return;
+        }
+
+        card?.querySelectorAll("button").forEach(b => (b.disabled = true));
+        btn.textContent = "REJECTING...";
+        message("adminModerationMessage", "Rejecting with Reason...");
+
+        try {
+          const { error } = await supabase
+            .from("noomi_submissions")
+            .update({
+              status: "rejected",
+              reject_reason: reason
+            })
+            .eq("id", subId);
+
+          if (error) throw error;
+
+          message("adminModerationMessage", "Submission rejected with Reason.");
+          await loadData();
+        } catch (err) {
+          console.error("Admin reject error:", err);
+          message("adminModerationMessage", "Error: " + err.message);
+          card?.querySelectorAll("button").forEach(b => (b.disabled = false));
+          btn.textContent = "REJECT WITH REASON";
+        }
+      });
+    });
+  }
+
   function getPlayerPendingSubmissionsCount(player) {
     if (!player || !Array.isArray(submissions)) return 0;
 
@@ -405,21 +530,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const showNew = isNewPlayer(player);
 
     const badges = [];
-
-    if (showNew) {
-      badges.push(
-        `<span class="badge-new">NEW</span>`
-      );
-    }
-
+    if (showNew) badges.push(`<span class="badge-new">NEW</span>`);
     if (pendingCount > 0) {
-      badges.push(
-        `<span class="badge-submissions">SUBMISSIONS · ${pendingCount}</span>`
-      );
+      badges.push(`<span class="badge-submissions">SUBMISSIONS · ${pendingCount}</span>`);
     }
 
     if (!badges.length) return "";
-
     return `<span class="player-badges">${badges.join("")}</span>`;
   }
 
@@ -499,42 +615,24 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!date) return "Unknown time";
 
     const timestamp = new Date(date).getTime();
-
     if (!Number.isFinite(timestamp)) return "Unknown time";
 
-    const seconds = Math.max(
-      0,
-      Math.floor((Date.now() - timestamp) / 1000)
-    );
-
+    const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
     if (seconds < 60) return "Just now";
 
     const minutes = Math.floor(seconds / 60);
-
-    if (minutes < 60) {
-      return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
-    }
+    if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
 
     const hours = Math.floor(minutes / 60);
-
-    if (hours < 24) {
-      return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-    }
+    if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
 
     const days = Math.floor(hours / 24);
-
-    if (days < 30) {
-      return `${days} day${days === 1 ? "" : "s"} ago`;
-    }
+    if (days < 30) return `${days} day${days === 1 ? "" : "s"} ago`;
 
     const months = Math.floor(days / 30);
-
-    if (months < 12) {
-      return `${months} month${months === 1 ? "" : "s"} ago`;
-    }
+    if (months < 12) return `${months} month${months === 1 ? "" : "s"} ago`;
 
     const years = Math.floor(months / 12);
-
     return `${years} year${years === 1 ? "" : "s"} ago`;
   }
 
@@ -544,33 +642,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function validateSkin(file) {
     if (!file) return "Choose an image first.";
-
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
       return "Only PNG, JPG and WEBP images are supported.";
     }
-
-    if (file.size > MAX_SKIN_SIZE) {
-      return "Image must be smaller than 5 MB.";
-    }
-
+    if (file.size > MAX_SKIN_SIZE) return "Image must be smaller than 5 MB.";
     return null;
   }
 
   function validateGalleryVideo(file) {
     if (!file) return "Choose a video from gallery first.";
-
     const allowedTypes = ["video/mp4", "video/quicktime", "video/webm"];
     const ext = String(file.name || "").split(".").pop()?.toLowerCase();
     const validType = allowedTypes.includes(file.type) || ["mp4", "mov", "webm"].includes(ext);
 
-    if (!validType) {
-      return "Only MP4, MOV and WEBM videos are supported.";
-    }
-
-    if (file.size > MAX_VIDEO_SIZE) {
-      return "Video must be smaller than 50 MB.";
-    }
-
+    if (!validType) return "Only MP4, MOV and WEBM videos are supported.";
+    if (file.size > MAX_VIDEO_SIZE) return "Video must be smaller than 50 MB.";
     return null;
   }
 
@@ -609,19 +695,14 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (error) {
-      throw new Error(
-        `Video upload failed (${SUBMISSION_VIDEO_BUCKET}): ${error.message}`
-      );
+      throw new Error(`Video upload failed (${SUBMISSION_VIDEO_BUCKET}): ${error.message}`);
     }
 
     const { data } = supabase.storage
       .from(SUBMISSION_VIDEO_BUCKET)
       .getPublicUrl(filePath);
 
-    if (!data?.publicUrl) {
-      throw new Error("Could not get public video URL.");
-    }
-
+    if (!data?.publicUrl) throw new Error("Could not get public video URL.");
     return data.publicUrl;
   }
 
@@ -654,22 +735,17 @@ document.addEventListener("DOMContentLoaded", () => {
       .from(SKIN_BUCKET)
       .getPublicUrl(filePath);
 
-    if (!data?.publicUrl) {
-      throw new Error("Could not get the image URL.");
-    }
-
+    if (!data?.publicUrl) throw new Error("Could not get the image URL.");
     return data.publicUrl;
   }
 
   function setupSkinPreview(inputId, previewId) {
     const input = $(inputId);
     const preview = $(previewId);
-
     if (!input || !preview) return;
 
     input.addEventListener("change", () => {
       const file = input.files?.[0];
-
       if (!file) {
         preview.removeAttribute("src");
         hide(previewId);
@@ -677,7 +753,6 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       const error = validateSkin(file);
-
       if (error) {
         alert(error);
         input.value = "";
@@ -686,14 +761,11 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
-      if (preview.dataset.objectUrl) {
-        URL.revokeObjectURL(preview.dataset.objectUrl);
-      }
+      if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
 
       const objectUrl = URL.createObjectURL(file);
       preview.dataset.objectUrl = objectUrl;
       preview.src = objectUrl;
-
       show(previewId);
     });
   }
@@ -703,12 +775,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const preview = $(previewId);
 
     if (input) input.value = "";
-
     if (preview) {
-      if (preview.dataset.objectUrl) {
-        URL.revokeObjectURL(preview.dataset.objectUrl);
-      }
-
+      if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
       delete preview.dataset.objectUrl;
       preview.removeAttribute("src");
       hide(previewId);
@@ -729,17 +797,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (pointsA > 0 && pointsB <= 0) return -1;
       if (pointsB > 0 && pointsA <= 0) return 1;
-
       if (pointsA !== pointsB) return pointsB - pointsA;
 
       const firstA = Number(a.first || 0);
       const firstB = Number(b.first || 0);
-
       if (firstA !== firstB) return firstB - firstA;
 
       const rankA = Number(a.rank_position);
       const rankB = Number(b.rank_position);
-
       const validA = Number.isFinite(rankA) && rankA > 0;
       const validB = Number.isFinite(rankB) && rankB > 0;
 
@@ -775,7 +840,6 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderSwapPlayerOptions() {
     const selectA = $("swapPlayerA");
     const selectB = $("swapPlayerB");
-
     if (!selectA || !selectB) return;
 
     const ordered = sortedPlayers();
@@ -807,7 +871,6 @@ document.addEventListener("DOMContentLoaded", () => {
         message("swapRanksMessage", "Select two players.");
         return;
       }
-
       if (playerA === playerB) {
         message("swapRanksMessage", "Choose two different players.");
         return;
@@ -822,7 +885,6 @@ document.addEventListener("DOMContentLoaded", () => {
           p_player_a: playerA,
           p_player_b: playerB
         });
-
         if (error) throw error;
 
         await loadData();
@@ -849,7 +911,6 @@ document.addEventListener("DOMContentLoaded", () => {
         if (Number.isFinite(rankA) && Number.isFinite(rankB) && rankA !== rankB) {
           return rankA - rankB;
         }
-
         if (Number.isFinite(rankA) && !Number.isFinite(rankB)) return -1;
         if (!Number.isFinite(rankA) && Number.isFinite(rankB)) return 1;
 
@@ -865,12 +926,10 @@ document.addEventListener("DOMContentLoaded", () => {
       .sort((a, b) => {
         const pointsA = Number(a.points || 0);
         const pointsB = Number(b.points || 0);
-
         if (pointsA !== pointsB) return pointsB - pointsA;
 
         const rankA = Number(a.rank_position);
         const rankB = Number(b.rank_position);
-
         const validA = Number.isFinite(rankA) && rankA > 0;
         const validB = Number.isFinite(rankB) && rankB > 0;
 
@@ -884,7 +943,6 @@ document.addEventListener("DOMContentLoaded", () => {
     for (let i = 0; i < ordered.length; i++) {
       const element = ordered[i];
       const position = i + 1;
-
       if (Number(element.rank_position) === position) continue;
 
       const { error } = await supabase
@@ -900,7 +958,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const selectA = $("swapElementA");
     const selectB = $("swapElementB");
     const listSelect = $("swapElementList");
-
     if (!selectA || !selectB || !listSelect) return;
 
     const ordered = getListElements(listSelect.value);
@@ -940,7 +997,6 @@ document.addEventListener("DOMContentLoaded", () => {
         message("swapElementsMessage", "Select two elements.");
         return;
       }
-
       if (elementAId === elementBId) {
         message("swapElementsMessage", "Choose two different elements.");
         return;
@@ -960,61 +1016,31 @@ document.addEventListener("DOMContentLoaded", () => {
       message("swapElementsMessage", "Swapping positions...");
 
       try {
-        const positionA = ordered.findIndex(
-          e => String(e.id) === String(elementAId)
-        ) + 1;
+        const positionA = ordered.findIndex(e => String(e.id) === String(elementAId)) + 1;
+        const positionB = ordered.findIndex(e => String(e.id) === String(elementBId)) + 1;
 
-        const positionB = ordered.findIndex(
-          e => String(e.id) === String(elementBId)
-        ) + 1;
-
-        const { error: tempErrorA } = await supabase
-          .from("noomi_elements")
-          .update({ rank_position: -1 })
-          .eq("id", elementAId);
-
+        const { error: tempErrorA } = await supabase.from("noomi_elements").update({ rank_position: -1 }).eq("id", elementAId);
         if (tempErrorA) throw tempErrorA;
 
-        const { error: tempErrorB } = await supabase
-          .from("noomi_elements")
-          .update({ rank_position: -2 })
-          .eq("id", elementBId);
-
+        const { error: tempErrorB } = await supabase.from("noomi_elements").update({ rank_position: -2 }).eq("id", elementBId);
         if (tempErrorB) throw tempErrorB;
 
         for (let i = 0; i < ordered.length; i++) {
           const item = ordered[i];
+          if (String(item.id) === String(elementAId) || String(item.id) === String(elementBId)) continue;
 
-          if (
-            String(item.id) === String(elementAId) ||
-            String(item.id) === String(elementBId)
-          ) continue;
-
-          const { error } = await supabase
-            .from("noomi_elements")
-            .update({ rank_position: i + 1 })
-            .eq("id", item.id);
-
+          const { error } = await supabase.from("noomi_elements").update({ rank_position: i + 1 }).eq("id", item.id);
           if (error) throw error;
         }
 
-        const { error: finalErrorA } = await supabase
-          .from("noomi_elements")
-          .update({ rank_position: positionB })
-          .eq("id", elementAId);
-
+        const { error: finalErrorA } = await supabase.from("noomi_elements").update({ rank_position: positionB }).eq("id", elementAId);
         if (finalErrorA) throw finalErrorA;
 
-        const { error: finalErrorB } = await supabase
-          .from("noomi_elements")
-          .update({ rank_position: positionA })
-          .eq("id", elementBId);
-
+        const { error: finalErrorB } = await supabase.from("noomi_elements").update({ rank_position: positionA }).eq("id", elementBId);
         if (finalErrorB) throw finalErrorB;
 
         await loadData();
         renderSwapElementOptions();
-
         message("swapElementsMessage", "Element positions successfully swapped!");
       } catch (error) {
         message("swapElementsMessage", "Error: " + error.message);
@@ -1026,7 +1052,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==========================================
-  // NAVIGATION
+  // NAVIGATION & LANGUAGE
   // ==========================================
 
   function openHome() {
@@ -1088,10 +1114,16 @@ document.addEventListener("DOMContentLoaded", () => {
     $("languageSubmenu").classList.toggle("hidden");
   });
 
-  document.querySelectorAll("[data-lang]").forEach(button => {
+  document.querySelectorAll("#sideMenu [data-lang]").forEach(button => {
     button.addEventListener("click", () => {
-      message("authMessage", "Language selection is not available yet.");
+      const lang = button.dataset.lang;
+      if (["en", "ru", "fr"].includes(lang)) {
+        document.documentElement.lang = lang;
+        localStorage.setItem("noomi_lang", lang);
+        window.dispatchEvent(new CustomEvent("noomi:langchange", { detail: { lang } }));
+      }
       $("languageSubmenu").classList.add("hidden");
+      closeMenu();
     });
   });
 
@@ -1136,21 +1168,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   Object.entries(elementListButtons).forEach(([type, buttonId]) => {
     const button = $(buttonId);
-
-    if (button) {
-      button.addEventListener("click", () => selectElementList(type));
-    }
+    if (button) button.addEventListener("click", () => selectElementList(type));
   });
 
   function selectElementList(type) {
     if (!listNames[type]) return;
-
     selectedList = type;
 
-    document.querySelectorAll(".element-list-btn").forEach(btn => {
-      btn.classList.remove("active");
-    });
-
+    document.querySelectorAll(".element-list-btn").forEach(btn => btn.classList.remove("active"));
     const activeButton = $(elementListButtons[type]);
     if (activeButton) activeButton.classList.add("active");
 
@@ -1164,7 +1189,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function setupTikTokSignupField() {
     if ($("authTiktok")) return;
-
     const usernameInput = $("authUsername");
     if (!usernameInput) return;
 
@@ -1188,7 +1212,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     wrapper.appendChild(label);
     wrapper.appendChild(input);
-
     usernameInput.insertAdjacentElement("afterend", wrapper);
   }
 
@@ -1197,6 +1220,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function updateAccountUI() {
     $("adminPanelBtn").classList.toggle("hidden", !isAdmin());
     renderAdminSubmissionsSummary();
+    renderAdminSubmissionsQueue();
 
     if (currentUser) {
       $("accountBtn").textContent = "ACCOUNT";
@@ -1211,14 +1235,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function openAuthForm(type) {
     authMode = type;
-
     setupTikTokSignupField();
 
     $("authTitle").textContent = type === "signup" ? "CREATE ACCOUNT" : "SIGN IN";
     $("authSubmitBtn").textContent = type === "signup" ? "CREATE ACCOUNT" : "SIGN IN";
-
-    $("authPassword").autocomplete =
-      type === "signup" ? "new-password" : "current-password";
+    $("authPassword").autocomplete = type === "signup" ? "new-password" : "current-password";
 
     $("authUsername").classList.toggle("hidden", type !== "signup");
     $("authUsername").required = type === "signup";
@@ -1226,13 +1247,8 @@ document.addEventListener("DOMContentLoaded", () => {
     $("authTiktokWrapper").classList.toggle("hidden", type !== "signup");
     $("authTiktok").required = type === "signup";
 
-    $("authSwitchText").textContent = type === "signup"
-      ? "Already have an account?"
-      : "Don't have an account?";
-
-    $("authSwitchBtn").textContent = type === "signup"
-      ? "SIGN IN"
-      : "CREATE ACCOUNT";
+    $("authSwitchText").textContent = type === "signup" ? "Already have an account?" : "Don't have an account?";
+    $("authSwitchBtn").textContent = type === "signup" ? "SIGN IN" : "CREATE ACCOUNT";
 
     message("authMessage", "");
     openModal("authModal");
@@ -1303,7 +1319,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const select = $("submissionElementSelect");
     const otherWrapper = $("submissionOtherWrapper");
     const otherInput = $("submissionOtherElement");
-
     if (!select) return;
 
     if (!category) {
@@ -1318,7 +1333,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const listItems = getListElements(category);
-
     const options = listItems.map(el => `
       <option value="${escapeHTML(el.id)}">
         ${escapeHTML(el.name)}${el.points !== undefined && el.points !== null ? ` (${Number(el.points)} pts)` : ""}
@@ -1338,15 +1352,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const select = $("submissionElementSelect");
     const otherWrapper = $("submissionOtherWrapper");
     const otherInput = $("submissionOtherElement");
-
     if (!select || !otherWrapper || !otherInput) return;
 
     const isOther = select.value === "__other__";
     otherWrapper.classList.toggle("hidden", !isOther);
     otherInput.required = isOther;
-    if (!isOther) {
-      otherInput.value = "";
-    }
+    if (!isOther) otherInput.value = "";
   }
 
   $("submissionCategory")?.addEventListener("change", () => {
@@ -1392,7 +1403,6 @@ document.addEventListener("DOMContentLoaded", () => {
       message("submissionMessage", "Please select a category.");
       return;
     }
-
     if (!selectedValue) {
       message("submissionMessage", "Please select an element or choose Другое:.");
       return;
@@ -1408,14 +1418,10 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       elementName = otherElementName;
       matchedElement = elements.find(
-        el => el.list_type === category &&
-          normalizeName(el.name) === normalizeName(otherElementName)
+        el => el.list_type === category && normalizeName(el.name) === normalizeName(otherElementName)
       ) || null;
     } else {
-      matchedElement = elements.find(
-        el => String(el.id) === String(selectedValue)
-      ) || null;
-
+      matchedElement = elements.find(el => String(el.id) === String(selectedValue)) || null;
       if (!matchedElement) {
         message("submissionMessage", "Selected element was not found.");
         return;
@@ -1438,26 +1444,19 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     } else {
       videoUrl = safeVideoUrl(rawVideoUrl);
-
       if (!videoUrl) {
         message("submissionMessage", "Enter a valid TikTok video URL or switch to From gallery.");
         return;
       }
 
       const videoHost = new URL(videoUrl).hostname.toLowerCase();
-
-      if (
-        videoHost !== "tiktok.com" &&
-        !videoHost.endsWith(".tiktok.com")
-      ) {
+      if (videoHost !== "tiktok.com" && !videoHost.endsWith(".tiktok.com")) {
         message("submissionMessage", "Please enter a TikTok video link or upload a video from gallery.");
         return;
       }
     }
 
-    const submitButton = $("submitRecordForm")
-      .querySelector('button[type="submit"]');
-
+    const submitButton = $("submitRecordForm").querySelector('button[type="submit"]');
     submitButton.disabled = true;
 
     try {
@@ -1482,7 +1481,8 @@ document.addEventListener("DOMContentLoaded", () => {
         tiktok: videoUrl,
         video_url: videoUrl,
         notes: fullNotes,
-        status: "pending"
+        status: "pending",
+        reject_reason: null
       };
 
       const { error } = await supabase
@@ -1511,20 +1511,11 @@ document.addEventListener("DOMContentLoaded", () => {
       $("submitRecordForm").reset();
       setSubmissionVideoMode("link");
       populateSubmissionElements("");
-
-      message(
-        "submissionMessage",
-        "Submitted successfully! Awaiting moderation."
-      );
-
+      message("submissionMessage", "Submitted successfully! Awaiting moderation.");
       await loadData();
     } catch (error) {
       console.error("Submission error:", error);
-
-      message(
-        "submissionMessage",
-        "Submission failed: " + error.message
-      );
+      message("submissionMessage", "Submission failed: " + error.message);
     } finally {
       submitButton.disabled = false;
     }
@@ -1569,24 +1560,15 @@ document.addEventListener("DOMContentLoaded", () => {
           message("authMessage", "Please enter a username.");
           return;
         }
-
         if (!rawTikTokUrl || !tiktokUrl) {
-          message(
-            "authMessage",
-            "Please enter a valid TikTok profile URL, for example: https://www.tiktok.com/@username"
-          );
+          message("authMessage", "Please enter a valid TikTok profile URL, for example: https://www.tiktok.com/@username");
           return;
         }
 
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
-          options: {
-            data: {
-              username,
-              tiktok_url: tiktokUrl
-            }
-          }
+          options: { data: { username, tiktok_url: tiktokUrl } }
         });
 
         if (error) throw error;
@@ -1597,28 +1579,18 @@ document.addEventListener("DOMContentLoaded", () => {
           await loadData();
           updateAccountUI();
           closeModal("authModal");
-
           alert("Account created! Your player profile has been added to Player Rankings.");
         } else {
-          message(
-            "authMessage",
-            "Account created! Verify your email, then sign in. Your player profile will be added automatically."
-          );
+          message("authMessage", "Account created! Verify your email, then sign in. Your player profile will be added automatically.");
         }
       } else {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email,
-          password
-        });
-
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
 
         currentUser = data.user;
-
         await ensurePlayerProfile(currentUser);
         await loadData();
         updateAccountUI();
-
         closeModal("authModal");
       }
     } catch (error) {
@@ -1629,9 +1601,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function logout() {
     stopSubmissionRefresh();
-
     const { error } = await supabase.auth.signOut();
-
     if (error) {
       alert(error.message);
       return;
@@ -1639,12 +1609,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     currentUser = null;
     updateAccountUI();
-
     closeModal("mySubmissionsModal");
     closeModal("adminModal");
     closeModal("profileModal");
     closeModal("editPlayerModal");
-
     await loadData();
   }
 
@@ -1680,18 +1648,24 @@ document.addEventListener("DOMContentLoaded", () => {
       const videoUrl = safeVideoUrl(item.video_url || item.tiktok);
       const categoryInfo = getSubmissionCategoryInfo(item);
       const cleanNotes = formatSubmissionNotes(item.notes);
+      const status = String(item.status || "pending").toLowerCase();
 
       return `
-        <div class="admin-submission">
-          <strong>${escapeHTML(item.element_name || item.element || "Unknown element")}</strong>
+        <div class="profile-submission-card">
+          <div class="profile-submission-top">
+            <strong>${escapeHTML(item.element_name || item.element || "Unknown element")}</strong>
+            <span class="submission-status-badge submission-status-${escapeHTML(status)}">
+              ${escapeHTML(status.toUpperCase())}
+            </span>
+          </div>
           ${categoryInfo.label
-            ? `<p>Category: <strong>${escapeHTML(categoryInfo.label)}</strong>${categoryInfo.isOther ? " (Другое)" : ""}</p>`
+            ? `<p style="font-size:12px;margin:4px 0;">Category: <strong>${escapeHTML(categoryInfo.label)}</strong>${categoryInfo.isOther ? " (Другое)" : ""}</p>`
             : ""}
-          <p>Status: ${escapeHTML(item.status || "pending")}</p>
-          <p>Submitted: ${escapeHTML(timeAgo(item.created_at))}</p>
-          ${cleanNotes ? `<p>${escapeHTML(cleanNotes)}</p>` : ""}
+          <p style="font-size:12px;opacity:.78;margin:4px 0;">Submitted: ${escapeHTML(timeAgo(item.created_at))}</p>
+          ${cleanNotes ? `<p style="font-size:12px;margin:4px 0;">${escapeHTML(cleanNotes)}</p>` : ""}
+          ${status === "rejected" ? renderRejectReason(item.reject_reason) : ""}
           ${videoUrl
-            ? `<a href="${escapeHTML(videoUrl)}" target="_blank" rel="noopener">OPEN VIDEO</a>`
+            ? `<p style="margin:8px 0 0;"><a href="${escapeHTML(videoUrl)}" target="_blank" rel="noopener noreferrer">OPEN VIDEO</a></p>`
             : ""}
         </div>
       `;
@@ -1703,12 +1677,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // ==========================================
 
   function updateHeroMetrics() {
-    if ($("heroPlayersCount")) {
-      $("heroPlayersCount").textContent = String(players.length);
-    }
-    if ($("heroElementsCount")) {
-      $("heroElementsCount").textContent = String(elements.length);
-    }
+    if ($("heroPlayersCount")) $("heroPlayersCount").textContent = String(players.length);
+    if ($("heroElementsCount")) $("heroElementsCount").textContent = String(elements.length);
   }
 
   async function loadData() {
@@ -1723,7 +1693,6 @@ document.addEventListener("DOMContentLoaded", () => {
       alert("Players loading error: " + playerResult.error.message);
       return;
     }
-
     if (elementResult.error) {
       console.error(elementResult.error);
       alert("Elements loading error: " + elementResult.error.message);
@@ -1743,6 +1712,7 @@ document.addEventListener("DOMContentLoaded", () => {
     updateHeroMetrics();
     syncCategoryOptions();
     renderAdminSubmissionsSummary();
+    renderAdminSubmissionsQueue();
     renderSwapPlayerOptions();
     renderSwapElementOptions();
     renderPlayers();
@@ -1771,23 +1741,11 @@ document.addEventListener("DOMContentLoaded", () => {
       String(player.name || "").toLowerCase().includes(query)
     );
 
-    if (sort === "pointsLow") {
-      data.sort((a, b) => Number(a.points || 0) - Number(b.points || 0));
-    }
+    if (sort === "pointsLow") data.sort((a, b) => Number(a.points || 0) - Number(b.points || 0));
+    if (sort === "name") data.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
 
-    if (sort === "name") {
-      data.sort((a, b) =>
-        String(a.name || "").localeCompare(String(b.name || ""))
-      );
-    }
-
-    const top10 = data
-      .filter(player => playerRank(player) <= 10)
-      .sort((a, b) => playerRank(a) - playerRank(b));
-
-    const remaining = data
-      .filter(player => playerRank(player) > 10)
-      .sort((a, b) => playerRank(a) - playerRank(b));
+    const top10 = data.filter(player => playerRank(player) <= 10).sort((a, b) => playerRank(a) - playerRank(b));
+    const remaining = data.filter(player => playerRank(player) > 10).sort((a, b) => playerRank(a) - playerRank(b));
 
     renderPodium();
     renderPlayerCards(top10);
@@ -1799,7 +1757,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     $("podium").innerHTML = top.map((player, index) => {
       const rank = index + 1;
-
       return `
         <div class="podium-card podium-${rank}">
           <div class="podium-rank">❄ TOP ${rank}</div>
@@ -1812,7 +1769,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function renderPlayerCards(data) {
     const container = $("playerCards");
-
     if (!data.length) {
       container.innerHTML = "";
       return;
@@ -1823,32 +1779,19 @@ document.addEventListener("DOMContentLoaded", () => {
       const cls = rankClass(rank);
 
       const skinMarkup = player.skin_url
-        ? `<img class="player-skin-image"
-             src="${escapeHTML(player.skin_url)}"
-             alt="${escapeHTML(player.name)} skin"
-             loading="lazy">`
+        ? `<img class="player-skin-image" src="${escapeHTML(player.skin_url)}" alt="${escapeHTML(player.name)} skin" loading="lazy">`
         : `<div class="skin-placeholder"></div>`;
 
       return `
-        <article class="player-card ${cls}"
-          data-player-id="${escapeHTML(player.id)}">
+        <article class="player-card ${cls}" data-player-id="${escapeHTML(player.id)}">
           <div class="player-visual">${skinMarkup}</div>
           <div class="player-details">
             <div class="player-rank">GLOBAL RANK ${rankLabel(rank)}</div>
             <div class="player-nickname">${escapeHTML(player.name)}${renderPlayerBadgesHTML(player)}</div>
             <div class="player-stats">
-              <div class="player-stat">
-                <label>POINTS</label>
-                <strong>${Number(player.points || 0)}</strong>
-              </div>
-              <div class="player-stat">
-                <label>FIRST</label>
-                <strong>${Number(player.first || 0)}</strong>
-              </div>
-              <div class="player-stat">
-                <label>HARDEST</label>
-                <strong>${escapeHTML(player.hardest || "-")}</strong>
-              </div>
+              <div class="player-stat"><label>POINTS</label><strong>${Number(player.points || 0)}</strong></div>
+              <div class="player-stat"><label>FIRST</label><strong>${Number(player.first || 0)}</strong></div>
+              <div class="player-stat"><label>HARDEST</label><strong>${escapeHTML(player.hardest || "-")}</strong></div>
             </div>
             <div class="admin-hint">${isAdmin() ? "CLICK TO OPEN PROFILE" : "CLICK TO VIEW PROFILE"}</div>
           </div>
@@ -1866,7 +1809,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function renderPlayerTable(data) {
     const table = $("playerTable");
-
     if (!data.length) {
       table.innerHTML = "";
       return;
@@ -1874,14 +1816,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     table.innerHTML = data.map(player => {
       const rank = playerRank(player);
-
       return `
         <tr class="player-row" data-player-id="${escapeHTML(player.id)}" style="cursor:pointer;">
           <td class="rank-cell">${rank}</td>
           <td class="name-cell">
-            <span class="table-player-link">
-              ${escapeHTML(player.name)}
-            </span>
+            <span class="table-player-link">${escapeHTML(player.name)}</span>
             ${renderPlayerBadgesHTML(player)}
           </td>
           <td>${Number(player.points || 0)}</td>
@@ -1909,30 +1848,22 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const targetElementName = normalizeName(element?.name);
     const targetElementId = completion?.element_id ? String(completion.element_id) : "";
-
     const subs = Array.isArray(playerSubmissions) ? playerSubmissions : [];
+
     const matchByElement = sub => {
-      if (targetElementId && sub.element_id && String(sub.element_id) === targetElementId) {
-        return true;
-      }
+      if (targetElementId && sub.element_id && String(sub.element_id) === targetElementId) return true;
       const subName = normalizeName(sub.element_name || sub.element);
       return Boolean(targetElementName && subName && subName === targetElementName);
     };
 
-    const acceptedSub = subs.find(
-      sub => String(sub.status || "").toLowerCase() === "accepted" && matchByElement(sub)
-    );
+    const acceptedSub = subs.find(sub => String(sub.status || "").toLowerCase() === "accepted" && matchByElement(sub));
     if (acceptedSub) {
       const url = safeVideoUrl(acceptedSub.video_url || acceptedSub.tiktok);
       if (url) return url;
     }
 
-    const anySubWithVideo = subs.find(
-      sub => matchByElement(sub) && safeVideoUrl(sub.video_url || sub.tiktok)
-    );
-    if (anySubWithVideo) {
-      return safeVideoUrl(anySubWithVideo.video_url || anySubWithVideo.tiktok);
-    }
+    const anySubWithVideo = subs.find(sub => matchByElement(sub) && safeVideoUrl(sub.video_url || sub.tiktok));
+    if (anySubWithVideo) return safeVideoUrl(anySubWithVideo.video_url || anySubWithVideo.tiktok);
 
     return safeVideoUrl(element?.video_url);
   }
@@ -1940,14 +1871,10 @@ document.addEventListener("DOMContentLoaded", () => {
   async function applyAcceptedSubmission({ submission, player, matchedElement, customCategory }) {
     const videoUrl = safeVideoUrl(submission.video_url || submission.tiktok);
     const elementName = String(
-      submission.element_name ||
-      submission.element ||
-      matchedElement?.name ||
-      "Unknown element"
+      submission.element_name || submission.element || matchedElement?.name || "Unknown element"
     ).trim();
 
     let resolvedElement = matchedElement || null;
-
     if (!resolvedElement && elementName) {
       resolvedElement = elements.find(el => {
         const sameName = normalizeName(el.name) === normalizeName(elementName);
@@ -1973,106 +1900,57 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!existingCompletions?.length) {
         const { error: insertCompErr } = await supabase
           .from("noomi_player_completions")
-          .insert({
-            player_id: player.id,
-            element_id: resolvedElement.id,
-            video_url: videoUrl || null
-          });
-
+          .insert({ player_id: player.id, element_id: resolvedElement.id, video_url: videoUrl || null });
         if (insertCompErr) throw insertCompErr;
       } else if (videoUrl) {
         const existingRow = existingCompletions[0];
         if (!safeVideoUrl(existingRow.video_url)) {
-          await supabase
-            .from("noomi_player_completions")
-            .update({ video_url: videoUrl })
-            .eq("id", existingRow.id);
+          await supabase.from("noomi_player_completions").update({ video_url: videoUrl }).eq("id", existingRow.id);
         }
       }
-    } else {
-      const { data: allPlayerComps, error: compsErr } = await supabase
-        .from("noomi_player_completions")
-        .select("*")
-        .eq("player_id", player.id);
+    } else if (customCategory && listNames[customCategory]) {
+      const listItems = getListElements(customCategory);
+      const nextRank = listItems.length
+        ? Math.max(...listItems.map(e => Number(e.rank_position || 0))) + 1
+        : 1;
 
-      if (compsErr) throw compsErr;
+      const { data: createdCustomElem, error: createElemErr } = await supabase
+        .from("noomi_elements")
+        .insert({
+          name: elementName,
+          list_type: customCategory,
+          creator: player.name || "Player",
+          points: 0,
+          tier: "CUSTOM",
+          rank_position: nextRank,
+          video_url: videoUrl || null
+        })
+        .select()
+        .single();
 
-      const existingIds = (allPlayerComps || []).map(c => c.element_id).filter(Boolean);
-      let matchedExistingElement = null;
-
-      if (existingIds.length) {
-        const { data: compElems } = await supabase
-          .from("noomi_elements")
-          .select("*")
-          .in("id", existingIds);
-
-        matchedExistingElement = (compElems || []).find(
-          el => normalizeName(el.name) === normalizeName(elementName)
-        ) || null;
-      }
-
-      if (matchedExistingElement) {
-        const compRow = (allPlayerComps || []).find(
-          c => String(c.element_id) === String(matchedExistingElement.id)
-        );
-        if (compRow && videoUrl && !safeVideoUrl(compRow.video_url)) {
-          await supabase
-            .from("noomi_player_completions")
-            .update({ video_url: videoUrl })
-            .eq("id", compRow.id);
-        }
-      } else if (customCategory && listNames[customCategory]) {
-        const listItems = getListElements(customCategory);
-        const nextRank = listItems.length
-          ? Math.max(...listItems.map(e => Number(e.rank_position || 0))) + 1
-          : 1;
-
-        const { data: createdCustomElem, error: createElemErr } = await supabase
-          .from("noomi_elements")
-          .insert({
-            name: elementName,
-            list_type: customCategory,
-            creator: player.name || "Player",
-            points: 0,
-            tier: "CUSTOM",
-            rank_position: nextRank,
-            video_url: videoUrl || null
-          })
-          .select()
-          .single();
-
-        if (!createElemErr && createdCustomElem) {
-          resolvedElement = createdCustomElem;
-          await supabase
-            .from("noomi_player_completions")
-            .insert({
-              player_id: player.id,
-              element_id: createdCustomElem.id,
-              video_url: videoUrl || null
-            });
-        }
+      if (!createElemErr && createdCustomElem) {
+        resolvedElement = createdCustomElem;
+        await supabase.from("noomi_player_completions").insert({
+          player_id: player.id,
+          element_id: createdCustomElem.id,
+          video_url: videoUrl || null
+        });
       }
     }
 
     const updatedPoints = Number(player.points || 0) + pointsToAdd;
-    const unchangedFirst = Number(player.first || 0);
-
-    const currentHardestElem = elements.find(
-      el => normalizeName(el.name) === normalizeName(player.hardest)
-    );
+    const currentHardestElem = elements.find(el => normalizeName(el.name) === normalizeName(player.hardest));
     const currentHardestPoints = Number(currentHardestElem?.points || 0);
     const newElemPoints = Number(resolvedElement?.points || 0);
 
     let updatedHardest = player.hardest || "";
-    if (!updatedHardest || newElemPoints >= currentHardestPoints) {
-      updatedHardest = elementName;
-    }
+    if (!updatedHardest || newElemPoints >= currentHardestPoints) updatedHardest = elementName;
 
     const { error: updatePlayerErr } = await supabase
       .from("noomi_players")
       .update({
         points: updatedPoints,
-        first: unchangedFirst,
+        first: Number(player.first || 0),
         hardest: updatedHardest
       })
       .eq("id", player.id);
@@ -2093,22 +1971,12 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
 
     const [completionsRes, submissionsRes] = await Promise.all([
-      supabase
-        .from("noomi_player_completions")
-        .select("*")
-        .eq("player_id", player.id)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("noomi_submissions")
-        .select("*")
-        .order("created_at", { ascending: false })
+      supabase.from("noomi_player_completions").select("*").eq("player_id", player.id).order("created_at", { ascending: false }),
+      supabase.from("noomi_submissions").select("*").order("created_at", { ascending: false })
     ]);
 
     if (completionsRes.error) {
-      $("profileContent").innerHTML = `
-        <h2>${escapeHTML(player.name)}</h2>
-        <p class="empty-state">Could not load completions: ${escapeHTML(completionsRes.error.message)}</p>
-      `;
+      $("profileContent").innerHTML = `<h2>${escapeHTML(player.name)}</h2><p class="empty-state">Could not load completions: ${escapeHTML(completionsRes.error.message)}</p>`;
       return;
     }
 
@@ -2117,10 +1985,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const playerSubmissions = allSubs.filter(sub => belongsToPlayer(sub, player));
     const playerPendingCount = playerSubmissions.filter(sub => isPendingSubmission(sub)).length;
 
-    const completedElementIds = new Set(
-      completionData.map(c => String(c.element_id))
-    );
-
+    const completedElementIds = new Set(completionData.map(c => String(c.element_id)));
     const elementIds = completionData.map(c => c.element_id).filter(Boolean);
     let completedElements = [];
 
@@ -2131,38 +1996,23 @@ document.addEventListener("DOMContentLoaded", () => {
         .in("id", elementIds);
 
       if (elementError) {
-        $("profileContent").innerHTML = `
-          <h2>${escapeHTML(player.name)}</h2>
-          <p class="empty-state">Could not load element details: ${escapeHTML(elementError.message)}</p>
-        `;
+        $("profileContent").innerHTML = `<h2>${escapeHTML(player.name)}</h2><p class="empty-state">Could not load element details: ${escapeHTML(elementError.message)}</p>`;
         return;
       }
-
       completedElements = matchedElements || [];
     }
 
-    const elementMap = new Map(
-      completedElements.map(element => [String(element.id), element])
-    );
-
+    const elementMap = new Map(completedElements.map(element => [String(element.id), element]));
     const rank = playerRank(player);
 
     const completionGroups = listOrder.map(type => {
       const groupElements = completionData.map(completion => {
         const element = elementMap.get(String(completion.element_id));
-
         if (!element || element.list_type !== type) return null;
-
-        const videoUrl = resolvePlayerVideoUrl(completion, element, playerSubmissions);
-
-        return { completion, element, videoUrl };
+        return { completion, element, videoUrl: resolvePlayerVideoUrl(completion, element, playerSubmissions) };
       }).filter(Boolean);
 
-      return {
-        type,
-        title: listNames[type],
-        elements: groupElements
-      };
+      return { type, title: listNames[type], elements: groupElements };
     }).filter(group => group.elements.length > 0);
 
     const completionHTML = completionGroups.map(group => `
@@ -2172,17 +2022,9 @@ document.addEventListener("DOMContentLoaded", () => {
           ${group.elements.map(item => `
             <span class="completed-element-item ${item.videoUrl ? "has-video" : ""}">
               ${item.videoUrl
-                ? `<a href="${escapeHTML(item.videoUrl)}"
-                     target="_blank" rel="noopener noreferrer">
-                     ${escapeHTML(item.element.name)} ↗
-                   </a>`
+                ? `<a href="${escapeHTML(item.videoUrl)}" target="_blank" rel="noopener noreferrer">${escapeHTML(item.element.name)} ↗</a>`
                 : `<span>${escapeHTML(item.element.name)}</span>`}
-              ${isAdmin() ? `
-                <button type="button"
-                  class="profile-delete-completion"
-                  data-completion-id="${escapeHTML(item.completion.id)}"
-                  title="Delete completion">×</button>
-              ` : ""}
+              ${isAdmin() ? `<button type="button" class="profile-delete-completion" data-completion-id="${escapeHTML(item.completion.id)}" title="Delete completion">×</button>` : ""}
             </span>
           `).join("")}
         </div>
@@ -2197,12 +2039,7 @@ document.addEventListener("DOMContentLoaded", () => {
         </p>
         ${playerSubmissions.length ? playerSubmissions.map(sub => {
           const status = String(sub.status || "pending").toLowerCase();
-          const statusLabel = {
-            pending: "PENDING",
-            accepted: "ACCEPTED",
-            rejected: "REJECTED"
-          }[status] || status.toUpperCase();
-
+          const statusLabel = { pending: "PENDING", accepted: "ACCEPTED", rejected: "REJECTED" }[status] || status.toUpperCase();
           const elName = sub.element_name || sub.element || "Unknown element";
           const videoUrl = safeVideoUrl(sub.video_url || sub.tiktok);
           const categoryInfo = getSubmissionCategoryInfo(sub);
@@ -2214,36 +2051,21 @@ document.addEventListener("DOMContentLoaded", () => {
                 <div>
                   <strong>${escapeHTML(elName)}</strong>
                   ${categoryInfo.label
-                    ? `<span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:800;background:rgba(105,183,255,.14);border:1px solid rgba(105,183,255,.28);color:#cbe7ff;">
-                        ${escapeHTML(categoryInfo.label)}${categoryInfo.isOther ? " · ДРУГОЕ" : ""}
-                      </span>`
+                    ? `<span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:800;background:rgba(105,183,255,.14);border:1px solid rgba(105,183,255,.28);color:#cbe7ff;">${escapeHTML(categoryInfo.label)}${categoryInfo.isOther ? " · ДРУГОЕ" : ""}</span>`
                     : ""}
                 </div>
-                <span class="submission-status-badge submission-status-${escapeHTML(status)}">
-                  ${escapeHTML(statusLabel)}
-                </span>
+                <span class="submission-status-badge submission-status-${escapeHTML(status)}">${escapeHTML(statusLabel)}</span>
               </div>
               <p style="font-size:12px;opacity:0.78;margin:4px 0;">
                 Category: <strong>${escapeHTML(categoryInfo.label || "Not specified")}${categoryInfo.isOther ? " (Другое)" : ""}</strong> · Submitted: ${escapeHTML(timeAgo(sub.created_at))}
               </p>
               ${cleanNotes ? `<p style="font-size:12px;margin:4px 0;">${escapeHTML(cleanNotes)}</p>` : ""}
-              ${videoUrl
-                ? `<p style="margin:6px 0 0;">
-                     <a href="${escapeHTML(videoUrl)}" target="_blank" rel="noopener noreferrer">OPEN VIDEO</a>
-                   </p>`
-                : ""}
+              ${status === "rejected" ? renderRejectReason(sub.reject_reason) : ""}
+              ${videoUrl ? `<p style="margin:6px 0 0;"><a href="${escapeHTML(videoUrl)}" target="_blank" rel="noopener noreferrer">OPEN VIDEO</a></p>` : ""}
               ${isAdmin() && status === "pending" ? `
                 <div class="profile-submission-actions">
-                  <button
-                    type="button"
-                    class="primary-btn profile-accept-sub-btn"
-                    data-submission-id="${escapeHTML(sub.id)}"
-                  >ACCEPT</button>
-                  <button
-                    type="button"
-                    class="danger-btn profile-reject-sub-btn"
-                    data-submission-id="${escapeHTML(sub.id)}"
-                  >REJECT</button>
+                  <button type="button" class="primary-btn profile-accept-sub-btn" data-submission-id="${escapeHTML(sub.id)}">ACCEPT</button>
+                  <button type="button" class="danger-btn profile-reject-sub-btn" data-submission-id="${escapeHTML(sub.id)}">REJECT</button>
                 </div>
               ` : ""}
             </div>
@@ -2252,46 +2074,20 @@ document.addEventListener("DOMContentLoaded", () => {
       </div>
     `;
 
-    const canEditTikTok = Boolean(
-      isAdmin() ||
-      (currentUser && player.user_id &&
-        String(player.user_id) === String(currentUser.id))
-    );
-
+    const canEditTikTok = Boolean(isAdmin() || (currentUser && player.user_id && String(player.user_id) === String(currentUser.id)));
     const tiktokUrl = safeTikTokProfileUrl(player.tiktok_url);
 
     const tiktokHTML = `
       <div class="profile-elements-section">
         <h3>TIKTOK PROFILE</h3>
-
         ${tiktokUrl
-          ? `<p>
-               <a href="${escapeHTML(tiktokUrl)}"
-                  target="_blank"
-                  rel="noopener noreferrer">
-                  OPEN TIKTOK PROFILE
-               </a>
-             </p>`
+          ? `<p><a href="${escapeHTML(tiktokUrl)}" target="_blank" rel="noopener noreferrer">OPEN TIKTOK PROFILE</a></p>`
           : `<p class="empty-state">TikTok profile has not been added.</p>`}
-
         ${canEditTikTok ? `
           <form id="profileTikTokForm" style="margin-top:12px;">
-            <label for="profileTikTokInput">
-              ${tiktokUrl ? "CHANGE TIKTOK PROFILE URL" : "ADD TIKTOK PROFILE URL"}
-            </label>
-
-            <input
-              type="url"
-              id="profileTikTokInput"
-              value="${escapeHTML(tiktokUrl || "")}"
-              placeholder="https://www.tiktok.com/@username"
-              style="width:100%;"
-            >
-
-            <button class="primary-btn" type="submit" style="margin-top:10px;">
-              SAVE TIKTOK LINK
-            </button>
-
+            <label for="profileTikTokInput">${tiktokUrl ? "CHANGE TIKTOK PROFILE URL" : "ADD TIKTOK PROFILE URL"}</label>
+            <input type="url" id="profileTikTokInput" value="${escapeHTML(tiktokUrl || "")}" placeholder="https://www.tiktok.com/@username" style="width:100%;">
+            <button class="primary-btn" type="submit" style="margin-top:10px;">SAVE TIKTOK LINK</button>
             <p id="profileTikTokMessage"></p>
           </form>
         ` : ""}
@@ -2303,99 +2099,37 @@ document.addEventListener("DOMContentLoaded", () => {
         <h2>${escapeHTML(player.name)}${renderPlayerBadgesHTML(player)}</h2>
         <p>❄ GLOBAL RANK #${rank}</p>
       </div>
-
       <div class="profile-stats">
-        <div class="profile-stat-box">
-          <label>POINTS</label>
-          <strong>${Number(player.points || 0)}</strong>
-        </div>
-        <div class="profile-stat-box">
-          <label>FIRST</label>
-          <strong>${Number(player.first || 0)}</strong>
-        </div>
-        <div class="profile-stat-box">
-          <label>HARDEST</label>
-          <strong>${escapeHTML(player.hardest || "-")}</strong>
-        </div>
-        <div class="profile-stat-box">
-          <label>COMPLETED</label>
-          <strong>${completionData.length}</strong>
-        </div>
+        <div class="profile-stat-box"><label>POINTS</label><strong>${Number(player.points || 0)}</strong></div>
+        <div class="profile-stat-box"><label>FIRST</label><strong>${Number(player.first || 0)}</strong></div>
+        <div class="profile-stat-box"><label>HARDEST</label><strong>${escapeHTML(player.hardest || "-")}</strong></div>
+        <div class="profile-stat-box"><label>COMPLETED</label><strong>${completionData.length}</strong></div>
       </div>
-
       ${tiktokHTML}
-
       <div class="profile-elements-section">
         <h3>COMPLETED ELEMENTS</h3>
-        ${completionGroups.length
-          ? completionHTML
-          : `<p class="empty-state">This player has no recorded completions yet.</p>`}
+        ${completionGroups.length ? completionHTML : `<p class="empty-state">This player has no recorded completions yet.</p>`}
       </div>
-
       ${submissionsHTML}
-
       ${isAdmin() ? `
         <div class="profile-admin-actions">
-          <button class="primary-btn" id="profileAddCompletionBtn">
-            ADD COMPLETIONS
-          </button>
-          <button class="secondary-btn" id="profileEditPlayerBtn">
-            EDIT PLAYER
-          </button>
+          <button class="primary-btn" id="profileAddCompletionBtn">ADD COMPLETIONS</button>
+          <button class="secondary-btn" id="profileEditPlayerBtn">EDIT PLAYER</button>
         </div>
-
         <div id="profileAddCompletionArea" class="hidden">
           <form id="profileAddCompletionForm">
-            <label for="profileElementSelect">
-              SELECT ELEMENTS (MULTIPLE)
-            </label>
-
-            <select
-              id="profileElementSelect"
-              multiple
-              size="12"
-              required
-              style="width:100%;min-height:260px;"
-            >
+            <label for="profileElementSelect">SELECT ELEMENTS (MULTIPLE)</label>
+            <select id="profileElementSelect" multiple size="12" required style="width:100%;min-height:260px;">
               ${listOrder.map(type => {
-                const groupElements = elements
-                  .filter(element => element.list_type === type)
-                  .sort((a, b) => {
-                    const rankA = Number(a.rank_position);
-                    const rankB = Number(b.rank_position);
-
-                    if (
-                      Number.isFinite(rankA) &&
-                      Number.isFinite(rankB) &&
-                      rankA !== rankB
-                    ) {
-                      return rankA - rankB;
-                    }
-
-                    if (Number.isFinite(rankA) && !Number.isFinite(rankB)) return -1;
-                    if (!Number.isFinite(rankA) && Number.isFinite(rankB)) return 1;
-
-                    return String(a.name || "").localeCompare(String(b.name || ""));
-                  });
-
+                const groupElements = getListElements(type);
                 if (!groupElements.length) return "";
-
                 return `
                   <optgroup label="${escapeHTML(listNames[type])}">
                     ${groupElements.map(element => {
-                      const alreadyAdded = completedElementIds.has(
-                        String(element.id)
-                      );
-
+                      const alreadyAdded = completedElementIds.has(String(element.id));
                       return `
-                        <option
-                          value="${escapeHTML(element.id)}"
-                          ${alreadyAdded ? "disabled" : ""}
-                        >
-                          ${alreadyAdded ? "✓ ADDED" : "+ NOT COMPLETED"}
-                          — ${escapeHTML(element.name)}
-                          — ${escapeHTML(element.tier || "-")}
-                          — ${Number(element.points || 0)} pts
+                        <option value="${escapeHTML(element.id)}" ${alreadyAdded ? "disabled" : ""}>
+                          ${alreadyAdded ? "✓ ADDED" : "+ NOT COMPLETED"} — ${escapeHTML(element.name)} — ${escapeHTML(element.tier || "-")} — ${Number(element.points || 0)} pts
                         </option>
                       `;
                     }).join("")}
@@ -2403,25 +2137,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 `;
               }).join("")}
             </select>
-
-            <p style="font-size:12px;opacity:0.72;margin-top:8px;">
-              ✓ ADDED = already recorded. + NOT COMPLETED = available to add.
-            </p>
-
-            <label for="profileCompletionVideo">
-              VIDEO URL (OPTIONAL — SAME FOR ALL)
-            </label>
-
-            <input
-              type="url"
-              id="profileCompletionVideo"
-              placeholder="https://..."
-            >
-
-            <button class="primary-btn" type="submit">
-              ADD SELECTED COMPLETIONS
-            </button>
-
+            <p style="font-size:12px;opacity:0.72;margin-top:8px;">✓ ADDED = already recorded. + NOT COMPLETED = available to add.</p>
+            <label for="profileCompletionVideo">VIDEO URL (OPTIONAL — SAME FOR ALL)</label>
+            <input type="url" id="profileCompletionVideo" placeholder="https://...">
+            <button class="primary-btn" type="submit">ADD SELECTED COMPLETIONS</button>
             <p id="profileCompletionMessage"></p>
           </form>
         </div>
@@ -2436,12 +2155,7 @@ document.addEventListener("DOMContentLoaded", () => {
           const submissionId = btn.dataset.submissionId;
           const isAccept = btn.classList.contains("profile-accept-sub-btn");
           const targetSub = playerSubmissions.find(s => String(s.id) === String(submissionId));
-
           if (!targetSub) return;
-
-          if (!isAccept && !confirm("Reject this submission?")) {
-            return;
-          }
 
           const card = btn.closest(".profile-submission-card");
           card?.querySelectorAll("button").forEach(b => (b.disabled = true));
@@ -2453,49 +2167,48 @@ document.addEventListener("DOMContentLoaded", () => {
                 ? elements.find(e => String(e.id) === String(targetSub.element_id)) || null
                 : null;
 
-              const categoryInfo = getSubmissionCategoryInfo(targetSub);
-              const customCategory = categoryInfo.key;
-
               await applyAcceptedSubmission({
                 submission: targetSub,
                 player,
                 matchedElement,
-                customCategory
+                customCategory: getSubmissionCategoryInfo(targetSub).key
               });
 
               const { error: statusErr } = await supabase
                 .from("noomi_submissions")
-                .update({ status: "accepted" })
+                .update({ status: "accepted", reject_reason: null })
                 .eq("id", submissionId);
-
               if (statusErr) throw statusErr;
             } else {
+              const reason = prompt("Enter rejection reason (visible to the player):");
+              if (reason === null) {
+                card?.querySelectorAll("button").forEach(b => (b.disabled = false));
+                btn.textContent = "REJECT";
+                return;
+              }
+              const cleanReason = reason.trim();
+              if (!cleanReason) {
+                alert("Please enter a rejection reason.");
+                card?.querySelectorAll("button").forEach(b => (b.disabled = false));
+                btn.textContent = "REJECT";
+                return;
+              }
+
               const { error: rejectErr } = await supabase
                 .from("noomi_submissions")
-                .update({ status: "rejected" })
+                .update({ status: "rejected", reject_reason: cleanReason })
                 .eq("id", submissionId);
-
               if (rejectErr) throw rejectErr;
             }
 
             await loadData();
-
-            const refreshedPlayer = players.find(
-              p => String(p.id) === String(player.id)
-            );
-
-            if (refreshedPlayer) {
-              await openPlayerProfile(refreshedPlayer);
-            }
+            const refreshedPlayer = players.find(p => String(p.id) === String(player.id));
+            if (refreshedPlayer) await openPlayerProfile(refreshedPlayer);
           } catch (err) {
             console.error("Profile submission moderation error:", err);
             alert("Error updating submission: " + err.message);
-            const refreshedPlayer = players.find(
-              p => String(p.id) === String(player.id)
-            );
-            if (refreshedPlayer) {
-              await openPlayerProfile(refreshedPlayer);
-            }
+            const refreshedPlayer = players.find(p => String(p.id) === String(player.id));
+            if (refreshedPlayer) await openPlayerProfile(refreshedPlayer);
           }
         });
       });
@@ -2504,45 +2217,27 @@ document.addEventListener("DOMContentLoaded", () => {
     if (canEditTikTok) {
       $("profileTikTokForm").addEventListener("submit", async event => {
         event.preventDefault();
-
         const rawUrl = $("profileTikTokInput").value.trim();
         const newUrl = rawUrl ? safeTikTokProfileUrl(rawUrl) : null;
 
         if (rawUrl && !newUrl) {
-          message(
-            "profileTikTokMessage",
-            "Enter a valid TikTok profile URL, for example: https://www.tiktok.com/@username"
-          );
+          message("profileTikTokMessage", "Enter a valid TikTok profile URL, for example: https://www.tiktok.com/@username");
           return;
         }
 
         message("profileTikTokMessage", "Saving...");
 
         try {
-          let updateQuery = supabase
-            .from("noomi_players")
-            .update({ tiktok_url: newUrl })
-            .eq("id", player.id);
-
-          if (!isAdmin()) {
-            updateQuery = updateQuery.eq("user_id", currentUser.id);
-          }
+          let updateQuery = supabase.from("noomi_players").update({ tiktok_url: newUrl }).eq("id", player.id);
+          if (!isAdmin()) updateQuery = updateQuery.eq("user_id", currentUser.id);
 
           const { error: updateError } = await updateQuery;
-
           if (updateError) throw updateError;
 
           player.tiktok_url = newUrl;
-
           await loadData();
-
-          const updatedPlayer = players.find(
-            p => String(p.id) === String(player.id)
-          );
-
-          if (updatedPlayer) {
-            await openPlayerProfile(updatedPlayer);
-          }
+          const updatedPlayer = players.find(p => String(p.id) === String(player.id));
+          if (updatedPlayer) await openPlayerProfile(updatedPlayer);
         } catch (error) {
           message("profileTikTokMessage", "Error: " + error.message);
         }
@@ -2562,10 +2257,7 @@ document.addEventListener("DOMContentLoaded", () => {
         event.preventDefault();
         if (!isAdmin()) return;
 
-        const selectedIds = Array.from(
-          $("profileElementSelect").selectedOptions
-        ).map(option => option.value);
-
+        const selectedIds = Array.from($("profileElementSelect").selectedOptions).map(option => option.value);
         const rawVideo = $("profileCompletionVideo").value.trim();
         const videoUrl = rawVideo ? safeVideoUrl(rawVideo) : null;
 
@@ -2573,75 +2265,42 @@ document.addEventListener("DOMContentLoaded", () => {
           message("profileCompletionMessage", "Select at least one element.");
           return;
         }
-
         if (rawVideo && !videoUrl) {
-          message(
-            "profileCompletionMessage",
-            "Please enter a valid HTTP or HTTPS URL."
-          );
+          message("profileCompletionMessage", "Please enter a valid HTTP or HTTPS URL.");
           return;
         }
 
-        const uniqueSelectedIds = [...new Set(selectedIds.map(String))];
-
-        const alreadyCompletedIds = new Set(
-          completionData.map(c => String(c.element_id))
-        );
-
-        const newIds = uniqueSelectedIds.filter(id =>
-          !alreadyCompletedIds.has(id)
-        );
+        const alreadyCompletedIds = new Set(completionData.map(c => String(c.element_id)));
+        const newIds = [...new Set(selectedIds.map(String))].filter(id => !alreadyCompletedIds.has(id));
 
         if (!newIds.length) {
-          message(
-            "profileCompletionMessage",
-            "All selected elements are already recorded."
-          );
+          message("profileCompletionMessage", "All selected elements are already recorded.");
           return;
         }
 
-        const selectedElements = elements.filter(element =>
-          newIds.includes(String(element.id))
-        );
-
+        const selectedElements = elements.filter(element => newIds.includes(String(element.id)));
         if (selectedElements.length !== newIds.length) {
-          message(
-            "profileCompletionMessage",
-            "Some selected elements could not be found."
-          );
+          message("profileCompletionMessage", "Some selected elements could not be found.");
           return;
         }
 
-        const earnedPoints = selectedElements.reduce(
-          (sum, element) => sum + Number(element.points || 0),
-          0
-        );
-
+        const earnedPoints = selectedElements.reduce((sum, element) => sum + Number(element.points || 0), 0);
         const newPoints = Number(player.points || 0) + earnedPoints;
-
         const completionRecords = selectedElements.map(element => ({
           player_id: player.id,
           element_id: element.id,
           video_url: videoUrl || null
         }));
 
-        const submitButton = $("profileAddCompletionForm")
-          .querySelector('button[type="submit"]');
-
+        const submitButton = $("profileAddCompletionForm").querySelector('button[type="submit"]');
         submitButton.disabled = true;
-
-        message(
-          "profileCompletionMessage",
-          `Saving ${completionRecords.length} completions...`
-        );
+        message("profileCompletionMessage", `Saving ${completionRecords.length} completions...`);
 
         try {
-          const { data: insertedCompletions, error: insertError } =
-            await supabase
-              .from("noomi_player_completions")
-              .insert(completionRecords)
-              .select();
-
+          const { data: insertedCompletions, error: insertError } = await supabase
+            .from("noomi_player_completions")
+            .insert(completionRecords)
+            .select();
           if (insertError) throw insertError;
 
           const { error: pointsError } = await supabase
@@ -2651,31 +2310,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
           if (pointsError) {
             if (insertedCompletions?.length) {
-              const insertedIds = insertedCompletions.map(c => c.id);
-
-              await supabase
-                .from("noomi_player_completions")
-                .delete()
-                .in("id", insertedIds);
+              await supabase.from("noomi_player_completions").delete().in("id", insertedCompletions.map(c => c.id));
             }
-
             throw pointsError;
           }
 
-          message(
-            "profileCompletionMessage",
-            `Successfully added ${selectedElements.length} completions! +${earnedPoints} points.`
-          );
-
+          message("profileCompletionMessage", `Successfully added ${selectedElements.length} completions! +${earnedPoints} points.`);
           await loadData();
-
-          const refreshedPlayer = players.find(
-            p => String(p.id) === String(player.id)
-          );
-
-          if (refreshedPlayer) {
-            await openPlayerProfile(refreshedPlayer);
-          }
+          const refreshedPlayer = players.find(p => String(p.id) === String(player.id));
+          if (refreshedPlayer) await openPlayerProfile(refreshedPlayer);
         } catch (error) {
           message("profileCompletionMessage", "Error: " + error.message);
         } finally {
@@ -2688,75 +2331,40 @@ document.addEventListener("DOMContentLoaded", () => {
           if (!isAdmin()) return;
 
           const completionId = button.dataset.completionId;
-
-          const completion = completionData.find(c =>
-            String(c.id) === String(completionId)
-          );
-
-          if (!completion) {
-            alert("Completion could not be found.");
-            return;
-          }
+          const completion = completionData.find(c => String(c.id) === String(completionId));
+          if (!completion) return alert("Completion could not be found.");
 
           const element = elementMap.get(String(completion.element_id));
-
-          if (!element) {
-            alert("Associated element could not be found.");
-            return;
-          }
+          if (!element) return alert("Associated element could not be found.");
 
           const earnedPoints = Number(element.points || 0);
           const oldPoints = Number(player.points || 0);
           const newPoints = Math.max(0, oldPoints - earnedPoints);
 
-          if (!confirm(
-            `Delete this completion?\n\n` +
-            `Player points: ${oldPoints}\n` +
-            `Points removed: ${earnedPoints}\n` +
-            `New total: ${newPoints}`
-          )) return;
+          if (!confirm(`Delete this completion?\n\nPlayer points: ${oldPoints}\nPoints removed: ${earnedPoints}\nNew total: ${newPoints}`)) return;
 
           button.disabled = true;
 
           try {
-            const { error: deleteError } = await supabase
-              .from("noomi_player_completions")
-              .delete()
-              .eq("id", completionId);
-
+            const { error: deleteError } = await supabase.from("noomi_player_completions").delete().eq("id", completionId);
             if (deleteError) throw deleteError;
 
-            const { error: pointsError } = await supabase
-              .from("noomi_players")
-              .update({ points: newPoints })
-              .eq("id", player.id);
-
+            const { error: pointsError } = await supabase.from("noomi_players").update({ points: newPoints }).eq("id", player.id);
             if (pointsError) {
               await supabase.from("noomi_player_completions").insert({
                 player_id: completion.player_id,
                 element_id: completion.element_id,
                 video_url: completion.video_url || null
               });
-
               throw pointsError;
             }
 
             await loadData();
-
-            const refreshedPlayer = players.find(
-              p => String(p.id) === String(player.id)
-            );
-
+            const refreshedPlayer = players.find(p => String(p.id) === String(player.id));
             if (refreshedPlayer) await openPlayerProfile(refreshedPlayer);
           } catch (error) {
             alert("Error: " + error.message);
             await loadData();
-
-            const refreshedPlayer = players.find(
-              p => String(p.id) === String(player.id)
-            );
-
-            if (refreshedPlayer) await openPlayerProfile(refreshedPlayer);
           } finally {
             button.disabled = false;
           }
@@ -2771,7 +2379,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function openElementProfile(element) {
     currentProfilePlayer = null;
-
     const videoUrl = safeVideoUrl(element.video_url);
 
     $("profileContent").innerHTML = `
@@ -2779,56 +2386,21 @@ document.addEventListener("DOMContentLoaded", () => {
         <h2>${escapeHTML(element.name)}</h2>
         <p>${escapeHTML(listNames[element.list_type] || element.list_type || "")}</p>
       </div>
-
       <div class="profile-stats">
-        <div class="profile-stat-box">
-          <label>POINTS</label>
-          <strong>${Number(element.points || 0)}</strong>
-        </div>
-
-        <div class="profile-stat-box">
-          <label>TIER</label>
-          <strong>${escapeHTML(element.tier || "-")}</strong>
-        </div>
-
-        <div class="profile-stat-box">
-          <label>RANK</label>
-          <strong>${escapeHTML(element.rank_position ?? "-")}</strong>
-        </div>
+        <div class="profile-stat-box"><label>POINTS</label><strong>${Number(element.points || 0)}</strong></div>
+        <div class="profile-stat-box"><label>TIER</label><strong>${escapeHTML(element.tier || "-")}</strong></div>
+        <div class="profile-stat-box"><label>RANK</label><strong>${escapeHTML(element.rank_position ?? "-")}</strong></div>
       </div>
-
       <div class="profile-elements-section">
         <h3>ELEMENT INFORMATION</h3>
-
-        <div class="completed-group">
-          <p><strong>CREATOR</strong></p>
-          <p>${escapeHTML(element.creator || "-")}</p>
-        </div>
-
-        ${videoUrl ? `
-          <div class="completed-group">
-            <p><strong>VIDEO</strong></p>
-            <p>
-              <a href="${escapeHTML(videoUrl)}"
-                 target="_blank"
-                 rel="noopener noreferrer">
-                 OPEN VIDEO
-              </a>
-            </p>
-          </div>
-        ` : ""}
+        <div class="completed-group"><p><strong>CREATOR</strong></p><p>${escapeHTML(element.creator || "-")}</p></div>
+        ${videoUrl ? `<div class="completed-group"><p><strong>VIDEO</strong></p><p><a href="${escapeHTML(videoUrl)}" target="_blank" rel="noopener noreferrer">OPEN VIDEO</a></p></div>` : ""}
       </div>
-
-      <button class="secondary-btn" id="elementProfileBackBtn" style="margin-top:16px;">
-        CLOSE
-      </button>
+      <button class="secondary-btn" id="elementProfileBackBtn" style="margin-top:16px;">CLOSE</button>
     `;
 
     openModal("profileModal");
-
-    $("elementProfileBackBtn").addEventListener("click", () => {
-      closeModal("profileModal");
-    });
+    $("elementProfileBackBtn").addEventListener("click", () => closeModal("profileModal"));
   }
 
   // ==========================================
@@ -2845,7 +2417,6 @@ document.addEventListener("DOMContentLoaded", () => {
     $("editPlayerHardest").value = player.hardest || "";
 
     clearSkinPreview("editPlayerSkin", "editPlayerSkinPreview");
-
     if (player.skin_url) {
       $("editPlayerSkinPreview").src = player.skin_url;
       show("editPlayerSkinPreview");
@@ -2861,7 +2432,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const id = $("editPlayerId").value;
     const skinFile = $("editPlayerSkin").files?.[0];
-
     const update = {
       name: $("editPlayerName").value.trim(),
       points: Number($("editPlayerPoints").value),
@@ -2877,20 +2447,14 @@ document.addEventListener("DOMContentLoaded", () => {
         update.skin_url = await uploadPlayerSkin(id, skinFile);
       }
 
-      const { error } = await supabase
-        .from("noomi_players")
-        .update(update)
-        .eq("id", id);
-
+      const { error } = await supabase.from("noomi_players").update(update).eq("id", id);
       if (error) throw error;
 
       clearSkinPreview("editPlayerSkin", "editPlayerSkinPreview");
       closeModal("editPlayerModal");
-
       await loadData();
 
       const updatedPlayer = players.find(p => String(p.id) === String(id));
-
       if (updatedPlayer) {
         currentProfilePlayer = updatedPlayer;
         await openPlayerProfile(updatedPlayer);
@@ -2905,14 +2469,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const id = $("editPlayerId").value;
     const player = players.find(p => String(p.id) === String(id));
-
     if (!player || !confirm(`Delete ${player.name}?`)) return;
 
-    const { error } = await supabase
-      .from("noomi_players")
-      .delete()
-      .eq("id", id);
-
+    const { error } = await supabase.from("noomi_players").delete().eq("id", id);
     if (error) {
       message("editPlayerMessage", error.message);
       return;
@@ -2921,7 +2480,6 @@ document.addEventListener("DOMContentLoaded", () => {
     closeModal("editPlayerModal");
     closeModal("profileModal");
     currentProfilePlayer = null;
-
     await loadData();
   });
 
@@ -2941,48 +2499,27 @@ document.addEventListener("DOMContentLoaded", () => {
     const sort = $("elementSort").value;
 
     let data = elements.filter(element =>
-      element.list_type === selectedList &&
-      String(element.name || "").toLowerCase().includes(query)
+      element.list_type === selectedList && String(element.name || "").toLowerCase().includes(query)
     );
 
-    if (sort === "points") {
-      data.sort((a, b) => Number(b.points || 0) - Number(a.points || 0));
-    }
-
-    if (sort === "pointsLow") {
-      data.sort((a, b) => Number(a.points || 0) - Number(b.points || 0));
-    }
-
-    if (sort === "name") {
-      data.sort((a, b) =>
-        String(a.name || "").localeCompare(String(b.name || ""))
-      );
-    }
-
+    if (sort === "points") data.sort((a, b) => Number(b.points || 0) - Number(a.points || 0));
+    if (sort === "pointsLow") data.sort((a, b) => Number(a.points || 0) - Number(b.points || 0));
+    if (sort === "name") data.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
     if (sort === "position") {
       data.sort((a, b) => {
         const rankA = Number(a.rank_position);
         const rankB = Number(b.rank_position);
-
-        if (Number.isFinite(rankA) && Number.isFinite(rankB) && rankA !== rankB) {
-          return rankA - rankB;
-        }
-
+        if (Number.isFinite(rankA) && Number.isFinite(rankB) && rankA !== rankB) return rankA - rankB;
         if (Number.isFinite(rankA) && !Number.isFinite(rankB)) return -1;
         if (!Number.isFinite(rankA) && Number.isFinite(rankB)) return 1;
-
         return String(a.name || "").localeCompare(String(b.name || ""));
       });
     }
 
     $("elementTable").innerHTML = data.map((element, index) => {
       const videoUrl = safeVideoUrl(element.video_url);
-
       const elementName = videoUrl
-        ? `<a class="element-name-link"
-             href="${escapeHTML(videoUrl)}"
-             target="_blank"
-             rel="noopener noreferrer">${escapeHTML(element.name)}</a>`
+        ? `<a class="element-name-link" href="${escapeHTML(videoUrl)}" target="_blank" rel="noopener noreferrer">${escapeHTML(element.name)}</a>`
         : escapeHTML(element.name);
 
       return `
@@ -2990,82 +2527,43 @@ document.addEventListener("DOMContentLoaded", () => {
           <td>${index + 1}</td>
           <td class="name-cell">
             ${elementName}
-            <button
-              type="button"
-              class="element-info-btn"
-              data-element-id="${escapeHTML(element.id)}"
-              title="Element information"
-            >INFO</button>
+            <button type="button" class="element-info-btn" data-element-id="${escapeHTML(element.id)}" title="Element information">INFO</button>
           </td>
           <td>${escapeHTML(element.creator || "-")}</td>
           <td>${Number(element.points || 0)}</td>
           <td>${escapeHTML(element.tier || "-")}</td>
           <td>
-            ${videoUrl
-              ? `<a href="${escapeHTML(videoUrl)}"
-                   target="_blank" rel="noopener noreferrer">VIDEO</a>`
-              : "-"}
-            ${isAdmin() ? `
-              <button
-                type="button"
-                class="danger-btn delete-element-btn"
-                data-element-id="${escapeHTML(element.id)}"
-                style="margin-left:8px;"
-              >DELETE</button>
-            ` : ""}
+            ${videoUrl ? `<a href="${escapeHTML(videoUrl)}" target="_blank" rel="noopener noreferrer">VIDEO</a>` : "-"}
+            ${isAdmin() ? `<button type="button" class="danger-btn delete-element-btn" data-element-id="${escapeHTML(element.id)}" style="margin-left:8px;">DELETE</button>` : ""}
           </td>
         </tr>
       `;
     }).join("");
 
     if (!data.length) {
-      $("elementTable").innerHTML =
-        `<tr><td colspan="6">No elements found.</td></tr>`;
+      $("elementTable").innerHTML = `<tr><td colspan="6">No elements found.</td></tr>`;
     }
   }
 
   $("elementSearch").addEventListener("input", renderElements);
   $("elementSort").addEventListener("change", renderElements);
 
-  // ==========================================
-  // ELEMENT INFO BUTTON
-  // ==========================================
-
   $("elementTable").addEventListener("click", event => {
     const infoButton = event.target.closest(".element-info-btn");
-
     if (!infoButton) return;
-
-    const element = elements.find(
-      e => String(e.id) === String(infoButton.dataset.elementId)
-    );
-
+    const element = elements.find(e => String(e.id) === String(infoButton.dataset.elementId));
     if (element) openElementProfile(element);
   });
 
-  // ==========================================
-  // DELETE ELEMENT
-  // ==========================================
-
   $("elementTable").addEventListener("click", async event => {
     const button = event.target.closest(".delete-element-btn");
-
     if (!button || !isAdmin()) return;
 
     const elementId = button.dataset.elementId;
     const element = elements.find(e => String(e.id) === String(elementId));
+    if (!element) return alert("Element could not be found.");
 
-    if (!element) {
-      alert("Element could not be found.");
-      return;
-    }
-
-    if (!confirm(
-      `Delete this element?\n\n` +
-      `${element.name}\n` +
-      `List: ${listNames[element.list_type] || element.list_type}\n\n` +
-      `This action cannot be undone.`
-    )) return;
+    if (!confirm(`Delete this element?\n\n${element.name}\nList: ${listNames[element.list_type] || element.list_type}\n\nThis action cannot be undone.`)) return;
 
     button.disabled = true;
     button.textContent = "CHECKING...";
@@ -3075,23 +2573,14 @@ document.addEventListener("DOMContentLoaded", () => {
         .from("noomi_player_completions")
         .select("id", { count: "exact", head: true })
         .eq("element_id", elementId);
-
       if (checkError) throw checkError;
 
       if (count > 0) {
-        alert(
-          `Cannot delete "${element.name}".\n\n` +
-          `${count} player completion(s) are linked to this element. ` +
-          `Remove those completions first to protect player statistics.`
-        );
+        alert(`Cannot delete "${element.name}".\n\n${count} player completion(s) are linked to this element.`);
         return;
       }
 
-      const { error: deleteError } = await supabase
-        .from("noomi_elements")
-        .delete()
-        .eq("id", elementId);
-
+      const { error: deleteError } = await supabase.from("noomi_elements").delete().eq("id", elementId);
       if (deleteError) throw deleteError;
 
       await loadData();
@@ -3120,17 +2609,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function startSubmissionRefresh() {
     if (!isAdmin()) return;
-
     stopSubmissionRefresh();
 
     submissionRefreshInterval = setInterval(async () => {
       const adminModal = $("adminModal");
-
       if (!isAdmin() || !adminModal || adminModal.classList.contains("hidden")) {
         stopSubmissionRefresh();
         return;
       }
-
       await loadData();
     }, 15000);
   }
@@ -3140,6 +2626,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     syncCategoryOptions();
     renderAdminSubmissionsSummary();
+    renderAdminSubmissionsQueue();
     renderSwapPlayerOptions();
     renderSwapElementOptions();
     openModal("adminModal");
@@ -3157,7 +2644,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!isAdmin()) return;
 
     const skinFile = $("adminPlayerSkin").files?.[0];
-
     if (skinFile) {
       const validationError = validateSkin(skinFile);
       if (validationError) {
@@ -3167,7 +2653,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const orderedPlayers = sortedPlayers();
-
     const nextRankPosition = orderedPlayers.length
       ? Math.max(...orderedPlayers.map(p => Number(p.rank_position || 0))) + 1
       : 1;
@@ -3188,35 +2673,18 @@ document.addEventListener("DOMContentLoaded", () => {
         .insert(player)
         .select()
         .single();
-
       if (insertError) throw insertError;
 
       if (skinFile) {
         message("adminPlayerMessage", "Uploading player skin...");
-
         const skinUrl = await uploadPlayerSkin(newPlayer.id, skinFile);
-
-        const { error: updateError } = await supabase
-          .from("noomi_players")
-          .update({ skin_url: skinUrl })
-          .eq("id", newPlayer.id);
-
-        if (updateError) {
-          throw new Error(
-            "Player was added, but saving the skin URL failed: " +
-            updateError.message
-          );
-        }
+        const { error: updateError } = await supabase.from("noomi_players").update({ skin_url: skinUrl }).eq("id", newPlayer.id);
+        if (updateError) throw new Error("Player was added, but saving the skin URL failed: " + updateError.message);
       }
 
       $("addPlayerForm").reset();
       clearSkinPreview("adminPlayerSkin", "adminPlayerSkinPreview");
-
-      message(
-        "adminPlayerMessage",
-        "Player added successfully! Added to the end of the ranking."
-      );
-
+      message("adminPlayerMessage", "Player added successfully! Added to the end of the ranking.");
       await loadData();
     } catch (error) {
       message("adminPlayerMessage", error.message);
@@ -3233,29 +2701,20 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!isAdmin()) return;
 
     const selectedType = $("adminElementList").value;
-
     if (!listNames[selectedType]) {
       message("adminElementMessage", "Select a valid element list.");
       return;
     }
 
-    const videoInput = $("adminElementVideoUrl");
-    const rawVideoUrl = videoInput ? videoInput.value.trim() : "";
+    const rawVideoUrl = $("adminElementVideoUrl")?.value.trim() || "";
     const videoUrl = rawVideoUrl ? safeVideoUrl(rawVideoUrl) : null;
-
     if (rawVideoUrl && !videoUrl) {
-      message(
-        "adminElementMessage",
-        "Please enter a valid HTTP or HTTPS URL."
-      );
+      message("adminElementMessage", "Please enter a valid HTTP or HTTPS URL.");
       return;
     }
 
     const existing = getListElements(selectedType);
-
-    const nextRank = existing.length
-      ? Math.max(...existing.map(e => Number(e.rank_position || 0))) + 1
-      : 1;
+    const nextRank = existing.length ? Math.max(...existing.map(e => Number(e.rank_position || 0))) + 1 : 1;
 
     const element = {
       name: $("adminElementName").value.trim(),
@@ -3270,10 +2729,7 @@ document.addEventListener("DOMContentLoaded", () => {
     message("adminElementMessage", "Adding element...");
 
     try {
-      const { error } = await supabase
-        .from("noomi_elements")
-        .insert(element);
-
+      const { error } = await supabase.from("noomi_elements").insert(element);
       if (error) throw error;
 
       await loadData();
@@ -3281,12 +2737,7 @@ document.addEventListener("DOMContentLoaded", () => {
       await loadData();
 
       $("addElementForm").reset();
-
-      message(
-        "adminElementMessage",
-        `${listNames[selectedType]}: element added and ranked by points successfully.`
-      );
-
+      message("adminElementMessage", `${listNames[selectedType]}: element added and ranked by points successfully.`);
       $("elementsTab").click();
       selectElementList(selectedType);
     } catch (error) {
@@ -3302,14 +2753,10 @@ document.addEventListener("DOMContentLoaded", () => {
   async function initializeApp() {
     try {
       const { data, error } = await supabase.auth.getSession();
-
       if (error) throw error;
 
       currentUser = data?.session?.user || null;
-
-      if (currentUser) {
-        await ensurePlayerProfile(currentUser);
-      }
+      if (currentUser) await ensurePlayerProfile(currentUser);
 
       updateAccountUI();
       await loadData();
