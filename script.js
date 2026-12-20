@@ -1626,58 +1626,55 @@ document.addEventListener("DOMContentLoaded", () => {
 
   $("logoutBtn").addEventListener("click", logout);
 
-  async function openAccount() {
+    async function openAccount() {
     if (!currentUser) return;
     openModal("mySubmissionsModal");
-    await loadMySubmissions();
-  }
 
-  async function loadMySubmissions() {
-    const container = $("mySubmissionsList");
-    container.innerHTML = "<p class='empty-state'>Loading...</p>";
+    const modalBox = $("mySubmissionsModal")?.querySelector(".modal-box");
+    if (modalBox) {
+      let summaryEl = $("accountSummaryBox");
+      if (!summaryEl) {
+        summaryEl = document.createElement("div");
+        summaryEl.id = "accountSummaryBox";
+        summaryEl.style.cssText =
+          "margin: 0 0 16px; padding: 14px 16px; border-radius: 12px; " +
+          "background: rgba(105, 183, 255, 0.08); border: 1px solid rgba(143, 202, 255, 0.22);";
+        const listEl = $("mySubmissionsList");
+        if (listEl) modalBox.insertBefore(summaryEl, listEl);
+      }
 
-    const { data, error } = await supabase
-      .from("noomi_submissions")
-      .select("*")
-      .eq("user_id", currentUser.id)
-      .order("created_at", { ascending: false });
+      const nick = getUsername(currentUser);
+      const myPlayer = players.find(p => String(p.user_id) === String(currentUser.id));
+      const tiktokUrl = safeTikTokProfileUrl(
+        myPlayer?.tiktok_url || currentUser.user_metadata?.tiktok_url
+      );
 
-    if (error) {
-      container.innerHTML = `<p class="empty-state">${escapeHTML(error.message)}</p>`;
-      return;
-    }
-
-    if (!data?.length) {
-      container.innerHTML = "<p class='empty-state'>You have no submissions.</p>";
-      return;
-    }
-
-    container.innerHTML = data.map(item => {
-      const videoUrl = safeVideoUrl(item.video_url || item.tiktok);
-      const categoryInfo = getSubmissionCategoryInfo(item);
-      const cleanNotes = formatSubmissionNotes(item.notes);
-      const status = String(item.status || "pending").toLowerCase();
-
-      return `
-        <div class="profile-submission-card">
-          <div class="profile-submission-top">
-            <strong>${escapeHTML(item.element_name || item.element || "Unknown element")}</strong>
-            <span class="submission-status-badge submission-status-${escapeHTML(status)}">
-              ${escapeHTML(status.toUpperCase())}
-            </span>
+      summaryEl.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:11px;letter-spacing:0.08em;opacity:0.7;font-weight:700;">SIGNED IN AS</div>
+            <div style="font-size:18px;font-weight:900;color:#ffe699;">${escapeHTML(nick)}</div>
+            <div style="font-size:12px;opacity:0.8;margin-top:2px;">${escapeHTML(currentUser.email || "")}</div>
+            ${myPlayer
+              ? `<div style="font-size:12px;margin-top:6px;">Rank: <strong>#${playerRank(myPlayer)}</strong> · Points: <strong>${Number(myPlayer.points || 0)}</strong></div>`
+              : `<div style="font-size:12px;opacity:0.75;margin-top:6px;">Player card will appear after sync.</div>`}
+            ${tiktokUrl
+              ? `<div style="font-size:12px;margin-top:4px;"><a href="${escapeHTML(tiktokUrl)}" target="_blank" rel="noopener noreferrer">TikTok profile ↗</a></div>`
+              : ""}
           </div>
-          ${categoryInfo.label
-            ? `<p style="font-size:12px;margin:4px 0;">Category: <strong>${escapeHTML(categoryInfo.label)}</strong>${categoryInfo.isOther ? " (Другое)" : ""}</p>`
-            : ""}
-          <p style="font-size:12px;opacity:.78;margin:4px 0;">Submitted: ${escapeHTML(timeAgo(item.created_at))}</p>
-          ${cleanNotes ? `<p style="font-size:12px;margin:4px 0;">${escapeHTML(cleanNotes)}</p>` : ""}
-          ${status === "rejected" ? renderRejectReason(item.reject_reason) : ""}
-          ${videoUrl
-            ? `<p style="margin:8px 0 0;"><a href="${escapeHTML(videoUrl)}" target="_blank" rel="noopener noreferrer">OPEN VIDEO</a></p>`
+          ${myPlayer
+            ? `<button type="button" class="primary-btn" id="openMyPlayerProfileBtn" style="padding:10px 14px;">OPEN PLAYER PROFILE</button>`
             : ""}
         </div>
       `;
-    }).join("");
+
+      $("openMyPlayerProfileBtn")?.addEventListener("click", async () => {
+        closeModal("mySubmissionsModal");
+        await openPlayerProfile(myPlayer);
+      });
+    }
+
+    await loadMySubmissions();
   }
 
   // ==========================================
