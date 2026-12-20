@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="google-site-verification" content="fLuzzc5SoGCiKedeYbxysxK">
   <title>Global NoomiPlayer List</title>
-  <link rel="stylesheet" href="style.css?v=1.0.2">
+  <link rel="stylesheet" href="style.css?v=1.0.3">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5843759068830952"
      crossorigin="anonymous"></script>
 
@@ -144,10 +144,123 @@
       color:#ff9aa5;
       border:1px solid rgba(229,56,74,.38);
     }
+    .reject-reason-box {
+      margin-top:8px;
+      padding:9px 11px;
+      border-radius:10px;
+      background:rgba(229,56,74,.14);
+      border:1px solid rgba(229,56,74,.35);
+      color:#ffc2c8;
+      font-size:12px;
+      line-height:1.45;
+    }
+    .reject-reason-box strong {
+      color:#fff;
+    }
     .profile-submission-actions {
       display:flex;
       gap:8px;
       margin-top:10px;
+      flex-wrap:wrap;
+    }
+
+    /* Info & Legal Tabs + FAQ */
+    .info-tabs {
+      display:flex;
+      flex-wrap:wrap;
+      gap:6px;
+      margin:12px 0 16px;
+    }
+    .info-tab-btn {
+      padding:7px 11px;
+      border-radius:999px;
+      border:1px solid rgba(145,204,255,.25);
+      background:rgba(13,22,36,.75);
+      color:#cfe8ff;
+      font-size:11px;
+      font-weight:700;
+      cursor:pointer;
+    }
+    .info-tab-btn.active {
+      background:rgba(245,196,81,.18);
+      border-color:rgba(245,196,81,.65);
+      color:#ffe699;
+    }
+    .faq-item {
+      margin-bottom:10px;
+      padding-bottom:8px;
+      border-bottom:1px solid rgba(145,204,255,.12);
+    }
+    .faq-item:last-child {
+      border-bottom:none;
+      margin-bottom:0;
+      padding-bottom:0;
+    }
+    .faq-item h4 {
+      margin:0 0 4px;
+      font-size:13px;
+      color:#ffe699;
+    }
+    .faq-item p {
+      margin:0;
+      font-size:12px;
+      line-height:1.5;
+      opacity:.9;
+    }
+    .legal-copy p,
+    .legal-copy li {
+      font-size:12px;
+      line-height:1.55;
+      opacity:.9;
+    }
+    .legal-copy ul {
+      padding-left:18px;
+      margin:6px 0 10px;
+    }
+
+    /* Admin moderation queue */
+    .admin-submission-card {
+      border:1px solid rgba(145,204,255,.18);
+      border-radius:12px;
+      padding:12px;
+      margin-bottom:10px;
+      background:rgba(13,22,36,.72);
+    }
+    .admin-reject-input {
+      width:100%;
+      margin-top:8px;
+      padding:8px 10px;
+      border-radius:8px;
+      border:1px solid rgba(229,56,74,.4);
+      background:rgba(10,16,28,.9);
+      color:#fff;
+      font-size:12px;
+    }
+    .admin-mod-actions {
+      display:flex;
+      gap:8px;
+      margin-top:8px;
+      flex-wrap:wrap;
+    }
+
+    .footer-links {
+      display:flex;
+      flex-wrap:wrap;
+      justify-content:center;
+      gap:12px;
+      margin-top:12px;
+      font-size:12px;
+    }
+    .footer-links button {
+      background:none;
+      border:none;
+      color:#9ad1ff;
+      cursor:pointer;
+      padding:0;
+      font-size:12px;
+    }
+    .footer-links button:hover {
+      text-decoration:underline;
     }
 
     .site-credits {
@@ -190,70 +303,73 @@
   <header class="topbar">
     <button id="menuBtn" class="menu-btn" aria-label="Menu">☰</button>
     <div class="logo" id="logo">NOOMI<span>LIST</span></div>
-    <button id="adminPanelBtn" class="admin-btn hidden">ADMIN</button>
-    <button id="accountBtn" class="account-btn">ACCOUNT</button>
+    <button id="adminPanelBtn" class="admin-btn hidden" data-i18n="admin_btn">ADMIN</button>
+    <button id="accountBtn" class="account-btn" data-i18n="account_btn">ACCOUNT</button>
   </header>
 
   <div id="overlay" class="overlay"></div>
 
   <aside id="sideMenu" class="side-menu">
     <div class="menu-header">
-      <span>WINTER MENU</span>
+      <span data-i18n="winter_menu">WINTER MENU</span>
       <button id="closeMenuBtn" aria-label="Close menu">✕</button>
     </div>
 
-    <button id="homeMenuBtn" class="menu-item">Home</button>
+    <button id="homeMenuBtn" class="menu-item" data-i18n="nav_home">Home</button>
 
     <div class="menu-group">
-      <button id="listsMenuBtn" class="menu-item">Lists ▾</button>
+      <button id="listsMenuBtn" class="menu-item" data-i18n="nav_lists">Lists ▾</button>
       <div id="listsSubmenu" class="submenu hidden">
-        <button id="playersMenuBtn">Players</button>
-        <button id="elementsMenuBtn">Elements</button>
+        <button id="playersMenuBtn" data-i18n="nav_players">Players</button>
+        <button id="elementsMenuBtn" data-i18n="nav_elements">Elements</button>
       </div>
     </div>
 
     <div class="menu-group">
-      <button id="languageMenuBtn" class="menu-item">Language ▾</button>
+      <button id="languageMenuBtn" class="menu-item" data-i18n="nav_language">Language ▾</button>
       <div id="languageSubmenu" class="submenu hidden">
         <button data-lang="en">English</button>
         <button data-lang="ru">Русский</button>
+        <button data-lang="fr">Français</button>
       </div>
     </div>
 
-    <button id="infoMenuBtn" class="menu-item">Info</button>
-    <button id="signInMenuBtn" class="menu-item">Sign in</button>
-    <button id="signUpMenuBtn" class="menu-item">Sign up</button>
+    <button id="infoMenuBtn" class="menu-item" data-i18n="nav_info">About & FAQ</button>
+    <button id="privacyMenuBtn" class="menu-item" data-i18n="nav_privacy">Privacy Policy</button>
+    <button id="contactsMenuBtn" class="menu-item" data-i18n="nav_contacts">Contacts</button>
+    <button id="signInMenuBtn" class="menu-item" data-i18n="nav_signin">Sign in</button>
+    <button id="signUpMenuBtn" class="menu-item" data-i18n="nav_signup">Sign up</button>
   </aside>
 
   <main>
     <section id="homePage" class="home-page">
       <section class="home-hero">
-        <div class="hero-season-pill">❄ WINTER SEASON · NEW YEAR EDITION</div>
+        <div class="hero-season-pill" data-i18n="hero_pill">❄ WINTER SEASON · NEW YEAR EDITION</div>
         <h1>NOOMI<span>PLAYER LIST</span></h1>
-        <p>Official global leaderboard for NoomiPlayer tricks, categories, and verified completions.</p>
+        <p data-i18n="hero_desc">Official global leaderboard for NoomiPlayer tricks, categories, and verified completions.</p>
 
         <div class="hero-buttons">
-          <button id="exploreBtn" class="primary-btn">EXPLORE RANKING</button>
-          <button id="heroElementsBtn" class="secondary-btn">BROWSE ELEMENTS</button>
-          <button id="submitRecordBtn" class="secondary-btn hero-submit-btn">SUBMIT A RECORD</button>
+          <button id="exploreBtn" class="primary-btn" data-i18n="explore_ranking">EXPLORE RANKING</button>
+          <button id="heroElementsBtn" class="secondary-btn" data-i18n="browse_elements">BROWSE ELEMENTS</button>
+          <button id="submitRecordBtn" class="secondary-btn hero-submit-btn" data-i18n="submit_record">SUBMIT A RECORD</button>
         </div>
 
         <div class="hero-metrics">
           <div class="hero-metric">
             <strong id="heroPlayersCount">—</strong>
-            <span>RANKED PLAYERS</span>
+            <span data-i18n="metric_players">RANKED PLAYERS</span>
           </div>
           <div class="hero-metric">
             <strong id="heroElementsCount">—</strong>
-            <span>VERIFIED ELEMENTS</span>
+            <span data-i18n="metric_elements">VERIFIED ELEMENTS</span>
           </div>
           <div class="hero-metric">
             <strong>10</strong>
-            <span>CATEGORIES</span>
+            <span data-i18n="metric_categories">CATEGORIES</span>
           </div>
           <div class="hero-metric">
-            <strong>v1.0.0</strong>
-            <span>WINTER BUILD</span>
+            <strong>v1.0.3</strong>
+            <span data-i18n="metric_build">WINTER BUILD</span>
           </div>
         </div>
       </section>
@@ -264,8 +380,8 @@
             <span class="info-number">01 · LEADERBOARD</span>
             <span class="info-icon">🏆</span>
           </div>
-          <h3>PLAYER RANKING</h3>
-          <p>Players ranked by total points, first records, and hardest completed elements.</p>
+          <h3 data-i18n="card1_title">PLAYER RANKING</h3>
+          <p data-i18n="card1_desc">Players ranked by total points, first records, and hardest completed elements.</p>
         </div>
 
         <div class="info-card">
@@ -273,8 +389,8 @@
             <span class="info-number">02 · DATABASE</span>
             <span class="info-icon">❄</span>
           </div>
-          <h3>ELEMENTS & SUPRA</h3>
-          <p>Browse all 10 element categories including Gradusy, Perelyoty, and the new SUPRA list.</p>
+          <h3 data-i18n="card2_title">ELEMENTS & SUPRA</h3>
+          <p data-i18n="card2_desc">Browse all 10 element categories including Gradusy, Perelyoty, and the new SUPRA list.</p>
         </div>
 
         <div class="info-card">
@@ -282,25 +398,25 @@
             <span class="info-number">03 · VERIFICATION</span>
             <span class="info-icon">🎁</span>
           </div>
-          <h3>SUBMISSIONS</h3>
-          <p>Submit TikTok links or upload videos from gallery for moderation and unlock direct links in your profile.</p>
+          <h3 data-i18n="card3_title">SUBMISSIONS</h3>
+          <p data-i18n="card3_desc">Submit TikTok links or upload videos from gallery for moderation and see rejection reasons in your profile.</p>
         </div>
       </section>
     </section>
 
     <section id="listPage" class="list-page hidden">
-      <button id="backHomeBtn" class="back-btn">← HOME</button>
+      <button id="backHomeBtn" class="back-btn" data-i18n="back_home">← HOME</button>
 
       <div class="list-heading">
         <div>
-          <div class="hero-tag">WINTER DATABASE</div>
-          <h1 id="listTitle">PLAYER RANKING</h1>
+          <div class="hero-tag" data-i18n="winter_db">WINTER DATABASE</div>
+          <h1 id="listTitle" data-i18n="player_ranking">PLAYER RANKING</h1>
         </div>
       </div>
 
       <div class="list-tabs">
-        <button id="playerTab" class="tab-btn active">PLAYERS</button>
-        <button id="elementsTab" class="tab-btn">ELEMENTS</button>
+        <button id="playerTab" class="tab-btn active" data-i18n="tab_players">PLAYERS</button>
+        <button id="elementsTab" class="tab-btn" data-i18n="tab_elements">ELEMENTS</button>
       </div>
 
       <section id="playersSection">
@@ -316,7 +432,7 @@
         <div id="podium" class="podium"></div>
 
         <div class="ranking-title">
-          <h2>PLAYER RANKING</h2>
+          <h2 data-i18n="player_ranking">PLAYER RANKING</h2>
           <span>GLOBAL</span>
         </div>
 
@@ -327,10 +443,10 @@
             <thead>
               <tr>
                 <th>#</th>
-                <th>PLAYER</th>
-                <th>POINTS</th>
-                <th>FIRST</th>
-                <th>HARDEST</th>
+                <th data-i18n="col_player">PLAYER</th>
+                <th data-i18n="col_points">POINTS</th>
+                <th data-i18n="col_first">FIRST</th>
+                <th data-i18n="col_hardest">HARDEST</th>
               </tr>
             </thead>
             <tbody id="playerTable"></tbody>
@@ -338,7 +454,7 @@
         </div>
 
         <section class="records-section">
-          <h2>RECENT RECORDS</h2>
+          <h2 data-i18n="recent_records">RECENT RECORDS</h2>
           <div id="recordsList" class="records-list">
             <p class="empty-state">No records available.</p>
           </div>
@@ -371,7 +487,7 @@
 
         <div class="ranking-title">
           <h2 id="elementListTitle">BACK TO BACK</h2>
-          <span>ELEMENTS</span>
+          <span data-i18n="tab_elements">ELEMENTS</span>
         </div>
 
         <div class="table-wrap">
@@ -379,11 +495,11 @@
             <thead>
               <tr>
                 <th>#</th>
-                <th>ELEMENT</th>
-                <th>CREATOR</th>
-                <th>POINTS</th>
-                <th>TIER</th>
-                <th>VIDEO</th>
+                <th data-i18n="col_element">ELEMENT</th>
+                <th data-i18n="col_creator">CREATOR</th>
+                <th data-i18n="col_points">POINTS</th>
+                <th data-i18n="col_tier">TIER</th>
+                <th data-i18n="col_video">VIDEO</th>
               </tr>
             </thead>
             <tbody id="elementTable"></tbody>
@@ -393,27 +509,94 @@
     </section>
   </main>
 
-  <!-- INFO MODAL -->
+  <!-- INFO, FAQ, CONTACTS & PRIVACY MODAL -->
   <div id="infoModal" class="modal hidden">
     <div class="modal-box info-box">
       <button class="modal-close" data-close="infoModal">✕</button>
-      <div class="modal-tag">PROJECT INFO</div>
-      <h2>ABOUT NOOMILIST</h2>
+      <div class="modal-tag" data-i18n="info_tag">PROJECT INFO & LEGAL</div>
+      <h2 data-i18n="info_title">NOOMILIST HUB</h2>
 
-      <div class="info-modal-card">
-        <h3>DEVELOPERS & TEAM</h3>
-        <p><strong>Created by:</strong> Cursed</p>
-        <p><strong>Contributors:</strong> YuFy, Наисильнейший</p>
+      <div class="info-tabs" role="tablist">
+        <button type="button" class="info-tab-btn active" data-info-tab="about" data-i18n="tab_about">About</button>
+        <button type="button" class="info-tab-btn" data-info-tab="faq" data-i18n="tab_faq">FAQ</button>
+        <button type="button" class="info-tab-btn" data-info-tab="contacts" data-i18n="tab_contacts">Contacts</button>
+        <button type="button" class="info-tab-btn" data-info-tab="privacy" data-i18n="tab_privacy">Privacy Policy</button>
+        <button type="button" class="info-tab-btn" data-info-tab="rules" data-i18n="tab_rules">Rules</button>
       </div>
 
-      <div class="info-modal-card">
-        <h3>CONTACT & COLLABORATION</h3>
-        <p>For questions, partnership, or support: <a href="mailto:karim190511@gmail.com">karim190511@gmail.com</a></p>
+      <!-- ABOUT -->
+      <div id="infoTab-about" class="info-tab-panel">
+        <div class="info-modal-card">
+          <h3 data-i18n="about_heading">ABOUT NOOMILIST</h3>
+          <p data-i18n="about_text">NoomiList is a regularly maintained community database tracking NoomiPlayer rankings, verified tricks, element tiers, and moderation statuses across 10 categories.</p>
+        </div>
+        <div class="info-modal-card">
+          <h3 data-i18n="team_heading">DEVELOPERS & TEAM</h3>
+          <p><strong>Created by:</strong> Cursed</p>
+          <p><strong>Contributors:</strong> YuFy, Наисильнейший</p>
+        </div>
+        <div class="info-modal-card">
+          <h3 data-i18n="build_heading">BUILD & SEASON</h3>
+          <p>Version: <strong>1.0.3</strong> · New Year Winter Edition (Updated Dec 2026)</p>
+        </div>
       </div>
 
-      <div class="info-modal-card">
-        <h3>BUILD & SEASON</h3>
-        <p>Version: <strong>1.0.0</strong> · New Year Winter Edition</p>
+      <!-- FAQ -->
+      <div id="infoTab-faq" class="info-tab-panel hidden">
+        <div class="info-modal-card">
+          <div class="faq-item">
+            <h4 data-i18n="faq_q1">How are player points calculated?</h4>
+            <p data-i18n="faq_a1">Points reflect verified element completions, first-record bonuses, and tier difficulty updated by moderators.</p>
+          </div>
+          <div class="faq-item">
+            <h4 data-i18n="faq_q2">Why was my submission rejected?</h4>
+            <p data-i18n="faq_a2">When an admin declines a record, the reason is saved and displayed in your profile as Reason: ... (e.g., unclear clip, missing proof, or duplicate).</p>
+          </div>
+          <div class="faq-item">
+            <h4 data-i18n="faq_q3">Can I appeal or resubmit a rejected clip?</h4>
+            <p data-i18n="faq_a3">Yes. Fix the issue noted in Reason, record a clean video, and submit it again.</p>
+          </div>
+          <div class="faq-item">
+            <h4 data-i18n="faq_q4">How do I request profile edits or takedowns?</h4>
+            <p data-i18n="faq_a4">Email karim190511@gmail.com with your account email and submission details.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- CONTACTS -->
+      <div id="infoTab-contacts" class="info-tab-panel hidden">
+        <div class="info-modal-card">
+          <h3 data-i18n="contacts_heading">CONTACT & COLLABORATION</h3>
+          <p data-i18n="contacts_desc">For support, moderation appeals, partnerships, or data removal requests:</p>
+          <p><strong>Email:</strong> <a href="mailto:karim190511@gmail.com">karim190511@gmail.com</a></p>
+          <p data-i18n="contacts_sla">Typical response time: within 24–72 hours.</p>
+        </div>
+      </div>
+
+      <!-- PRIVACY POLICY -->
+      <div id="infoTab-privacy" class="info-tab-panel hidden legal-copy">
+        <div class="info-modal-card">
+          <h3 data-i18n="privacy_heading">PRIVACY POLICY</h3>
+          <p data-i18n="privacy_updated">Last updated: December 2026.</p>
+          <ul>
+            <li data-i18n="privacy_p1">Account data (username, email, authentication session via Supabase) is used solely to manage profiles and submissions.</li>
+            <li data-i18n="privacy_p2">Submitted links, uploaded clips, and moderation notes (including rejection reasons) are stored to verify records and display status to the submitter.</li>
+            <li data-i18n="privacy_p3">Advertising (such as Google AdSense) may use cookies or similar identifiers according to your consent and browser settings.</li>
+            <li data-i18n="privacy_p4">To request data export or deletion, contact karim190511@gmail.com.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- RULES -->
+      <div id="infoTab-rules" class="info-tab-panel hidden legal-copy">
+        <div class="info-modal-card">
+          <h3 data-i18n="rules_heading">SUBMISSION & COMMUNITY RULES</h3>
+          <ul>
+            <li data-i18n="rules_r1">Submit only genuine recordings of your own attempts without misleading cuts.</li>
+            <li data-i18n="rules_r2">Moderators may approve or reject entries and attach a Reason visible to the submitter.</li>
+            <li data-i18n="rules_r3">Spam, abuse, or copyright-infringing uploads may be removed.</li>
+          </ul>
+        </div>
       </div>
     </div>
   </div>
@@ -480,7 +663,7 @@
     <div class="modal-box">
       <button class="modal-close" data-close="submitModal">✕</button>
       <div class="modal-tag">SUBMISSION</div>
-      <h2>SUBMIT A RECORD</h2>
+      <h2 data-i18n="submit_record">SUBMIT A RECORD</h2>
 
       <form id="submitRecordForm">
         <div class="submit-field-group">
@@ -549,10 +732,10 @@
 
         <label class="submit-rules-label" for="submissionRulesAgree">
           <input id="submissionRulesAgree" type="checkbox" required>
-          <span>I accept the submission rules and confirm this is my own valid recording.</span>
+          <span data-i18n="submit_agree">I accept the submission rules and Privacy Policy, and confirm this is my own valid recording.</span>
         </label>
 
-        <button class="primary-btn" type="submit">SUBMIT RECORD</button>
+        <button class="primary-btn" type="submit" data-i18n="submit_record">SUBMIT RECORD</button>
       </form>
 
       <p id="submissionMessage" class="form-message"></p>
@@ -565,6 +748,15 @@
       <button class="modal-close" data-close="adminModal">✕</button>
       <div class="modal-tag">CONTROL CENTER</div>
       <h2>ADMIN PANEL</h2>
+
+      <!-- MODERATION QUEUE (APPROVE / REJECT WITH REASON) -->
+      <section class="admin-section">
+        <h3>SUBMISSIONS MODERATION</h3>
+        <div id="adminSubmissionsQueue">
+          <p class="skin-upload-note">Connect to Supabase submissions table in script.js to review and reject with Reason.</p>
+        </div>
+        <p id="adminModerationMessage" class="form-message"></p>
+      </section>
 
       <!-- ADD PLAYER -->
       <section class="admin-section">
@@ -696,7 +888,15 @@
   <footer class="footer">
     <div class="logo footer-logo">NOOMI<span>LIST</span></div>
     <p>GLOBAL NOOMIPLAYER LIST</p>
-    <span>Community ranking database.</span>
+    <span data-i18n="footer_sub">Community ranking database.</span>
+
+    <div class="footer-links">
+      <button type="button" data-open-info="about" data-i18n="tab_about">About</button>
+      <button type="button" data-open-info="faq" data-i18n="tab_faq">FAQ</button>
+      <button type="button" data-open-info="contacts" data-i18n="tab_contacts">Contacts</button>
+      <button type="button" data-open-info="privacy" data-i18n="tab_privacy">Privacy Policy</button>
+      <button type="button" data-open-info="rules" data-i18n="tab_rules">Rules</button>
+    </div>
 
     <div class="site-credits">
       <p>Сайт был создан: Cursed</p>
@@ -704,10 +904,171 @@
       <p>Сотрудничество: <a href="mailto:karim190511@gmail.com">karim190511@gmail.com</a></p>
     </div>
 
-    <div class="site-version-badge">v1.0.0</div>
+    <div class="site-version-badge">v1.0.3</div>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./script.js?v=1.0.2"></script>
+  <script src="./script.js?v=1.0.3"></script>
+
+  <script>
+    (function () {
+      const I18N = {
+        en: {
+          winter_menu: 'WINTER MENU',
+          nav_home: 'Home',
+          nav_lists: 'Lists ▾',
+          nav_players: 'Players',
+          nav_elements: 'Elements',
+          nav_language: 'Language ▾',
+          nav_info: 'About & FAQ',
+          nav_privacy: 'Privacy Policy',
+          nav_contacts: 'Contacts',
+          nav_signin: 'Sign in',
+          nav_signup: 'Sign up',
+          hero_pill: '❄ WINTER SEASON · NEW YEAR EDITION',
+          hero_desc: 'Official global leaderboard for NoomiPlayer tricks, categories, and verified completions.',
+          explore_ranking: 'EXPLORE RANKING',
+          browse_elements: 'BROWSE ELEMENTS',
+          submit_record: 'SUBMIT A RECORD',
+          metric_players: 'RANKED PLAYERS',
+          metric_elements: 'VERIFIED ELEMENTS',
+          metric_categories: 'CATEGORIES',
+          metric_build: 'WINTER BUILD',
+          card1_title: 'PLAYER RANKING',
+          card1_desc: 'Players ranked by total points, first records, and hardest completed elements.',
+          card2_title: 'ELEMENTS & SUPRA',
+          card2_desc: 'Browse all 10 element categories including Gradusy, Perelyoty, and the new SUPRA list.',
+          card3_title: 'SUBMISSIONS',
+          card3_desc: 'Submit TikTok links or upload videos from gallery for moderation and see rejection reasons in your profile.',
+          tab_about: 'About',
+          tab_faq: 'FAQ',
+          tab_contacts: 'Contacts',
+          tab_privacy: 'Privacy Policy',
+          tab_rules: 'Rules',
+          privacy_updated: 'Last updated: December 2026.',
+          reject_reason_label: 'Reason'
+        },
+        ru: {
+          winter_menu: 'ЗИМНЕЕ МЕНЮ',
+          nav_home: 'Главная',
+          nav_lists: 'Списки ▾',
+          nav_players: 'Игроки',
+          nav_elements: 'Элементы',
+          nav_language: 'Язык ▾',
+          nav_info: 'О сайте и FAQ',
+          nav_privacy: 'Политика конфиденциальности',
+          nav_contacts: 'Контакты',
+          nav_signin: 'Войти',
+          nav_signup: 'Регистрация',
+          hero_pill: '❄ ЗИМНИЙ СЕЗОН · НОВОГОДНЕЕ ИЗДАНИЕ',
+          hero_desc: 'Официальный глобальный рейтинг трюков, категорий и подтверждённых прохождений NoomiPlayer.',
+          explore_ranking: 'ОТКРЫТЬ РЕЙТИНГ',
+          browse_elements: 'СПИСОК ЭЛЕМЕНТОВ',
+          submit_record: 'ПОДАТЬ ЗАЯВКУ',
+          metric_players: 'ИГРОКОВ В ТОПЕ',
+          metric_elements: 'ЭЛЕМЕНТОВ',
+          metric_categories: 'КАТЕГОРИЙ',
+          metric_build: 'ЗИМНЯЯ СБОРКА',
+          card1_title: 'РЕЙТИНГ ИГРОКОВ',
+          card1_desc: 'Топ по очкам, первым рекордам и самым сложным закрытым элементам.',
+          card2_title: 'ЭЛЕМЕНТЫ И SUPRA',
+          card2_desc: 'Все 10 категорий, включая Градусы, Перелёты и новый список SUPRA.',
+          card3_title: 'ЗАЯВКИ',
+          card3_desc: 'Отправляйте ссылки TikTok или видео из галереи; причина отклонения видна в профиле.',
+          tab_about: 'О нас',
+          tab_faq: 'FAQ',
+          tab_contacts: 'Контакты',
+          tab_privacy: 'Privacy Policy',
+          tab_rules: 'Правила',
+          privacy_updated: 'Обновлено: декабрь 2026.',
+          reject_reason_label: 'Reason'
+        },
+        fr: {
+          winter_menu: 'MENU HIVER',
+          nav_home: 'Accueil',
+          nav_lists: 'Listes ▾',
+          nav_players: 'Joueurs',
+          nav_elements: 'Éléments',
+          nav_language: 'Langue ▾',
+          nav_info: 'À propos & FAQ',
+          nav_privacy: 'Confidentialité',
+          nav_contacts: 'Contacts',
+          nav_signin: 'Connexion',
+          nav_signup: 'Inscription',
+          hero_pill: '❄ SAISON HIVER · ÉDITION NOUVEL AN',
+          hero_desc: 'Classement mondial officiel des tricks, catégories et validations NoomiPlayer.',
+          explore_ranking: 'VOIR LE CLASSEMENT',
+          browse_elements: 'VOIR LES ÉLÉMENTS',
+          submit_record: 'SOUMETTRE UN RECORD',
+          metric_players: 'JOUEURS CLASSÉS',
+          metric_elements: 'ÉLÉMENTS VÉRIFIÉS',
+          metric_categories: 'CATÉGORIES',
+          metric_build: 'VERSION HIVER',
+          card1_title: 'CLASSEMENT JOUEURS',
+          card1_desc: 'Joueurs classés par points, premiers records et éléments les plus durs.',
+          card2_title: 'ÉLÉMENTS & SUPRA',
+          card2_desc: 'Parcourez les 10 catégories dont Gradusy, Perelyoty et SUPRA.',
+          card3_title: 'SOUMISSIONS',
+          card3_desc: 'Envoyez un lien TikTok ou une vidéo ; le motif de refus apparaît dans votre profil.',
+          tab_about: 'À propos',
+          tab_faq: 'FAQ',
+          tab_contacts: 'Contacts',
+          tab_privacy: 'Confidentialité',
+          tab_rules: 'Règles',
+          privacy_updated: 'Mis à jour : décembre 2026.',
+          reject_reason_label: 'Reason'
+        }
+      };
+
+      function applyLang(lang) {
+        const dict = I18N[lang] || I18N.en;
+        document.documentElement.lang = lang;
+        localStorage.setItem('noomi_lang', lang);
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const key = el.getAttribute('data-i18n');
+          if (dict[key]) el.textContent = dict[key];
+        });
+      }
+
+      function openInfoTab(tab) {
+        const modal = document.getElementById('infoModal');
+        modal.classList.remove('hidden');
+        document.querySelectorAll('.info-tab-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.infoTab === tab);
+        });
+        document.querySelectorAll('.info-tab-panel').forEach((panel) => {
+          panel.classList.toggle('hidden', panel.id !== 'infoTab-' + tab);
+        });
+      }
+
+      document.querySelectorAll('#languageSubmenu button[data-lang]').forEach((btn) => {
+        btn.addEventListener('click', () => applyLang(btn.dataset.lang));
+      });
+
+      document.querySelectorAll('.info-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => openInfoTab(btn.dataset.infoTab));
+      });
+
+      document.getElementById('privacyMenuBtn')?.addEventListener('click', () => openInfoTab('privacy'));
+      document.getElementById('contactsMenuBtn')?.addEventListener('click', () => openInfoTab('contacts'));
+      document.querySelectorAll('[data-open-info]').forEach((btn) => {
+        btn.addEventListener('click', () => openInfoTab(btn.dataset.openInfo));
+      });
+
+      // Helper for script.js to render rejection reason consistently
+      window.renderRejectReasonBox = function (reason) {
+        if (!reason) return '';
+        const div = document.createElement('div');
+        div.className = 'reject-reason-box';
+        const strong = document.createElement('strong');
+        strong.textContent = 'Reason: ';
+        div.appendChild(strong);
+        div.appendChild(document.createTextNode(reason));
+        return div.outerHTML;
+      };
+
+      applyLang(localStorage.getItem('noomi_lang') || 'en');
+    })();
+  </script>
 </body>
 </html>
