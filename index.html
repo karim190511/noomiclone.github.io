@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="google-site-verification" content="fLuzzc5SoGCiKedeYbxysxK">
   <title>Global NoomiPlayer List</title>
-  <link rel="stylesheet" href="style.css?v=1.0.3">
+  <link rel="stylesheet" href="style.css?v=1.0.4">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5843759068830952"
      crossorigin="anonymous"></script>
 
@@ -1066,7 +1066,8 @@
         div.appendChild(document.createTextNode(reason));
         return div.outerHTML;
       };
-
+      
+      window.addEventListener("noomi:langchange", (e) => applyLang(e.detail.lang));
       applyLang(localStorage.getItem('noomi_lang') || 'en');
     })();
   </script>
