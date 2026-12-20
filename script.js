@@ -1217,17 +1217,25 @@ document.addEventListener("DOMContentLoaded", () => {
 
   setupTikTokSignupField();
 
-  function updateAccountUI() {
+    function updateAccountUI() {
     $("adminPanelBtn").classList.toggle("hidden", !isAdmin());
     renderAdminSubmissionsSummary();
     renderAdminSubmissionsQueue();
 
+    const accountBtn = $("accountBtn");
     if (currentUser) {
-      $("accountBtn").textContent = "ACCOUNT";
+      const nick = getUsername(currentUser);
+      if (accountBtn) {
+        accountBtn.textContent = nick.toUpperCase();
+        accountBtn.title = `Account & submissions: ${nick}`;
+      }
       $("signInMenuBtn").textContent = "MY SUBMISSIONS";
       $("signUpMenuBtn").textContent = "LOG OUT";
     } else {
-      $("accountBtn").textContent = "ACCOUNT";
+      if (accountBtn) {
+        accountBtn.textContent = "ACCOUNT";
+        accountBtn.removeAttribute("title");
+      }
       $("signInMenuBtn").textContent = "SIGN IN";
       $("signUpMenuBtn").textContent = "SIGN UP";
     }
