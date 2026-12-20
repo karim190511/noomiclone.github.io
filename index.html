@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="google-site-verification" content="fLuzzc5SoGCiKedeYbxysxK">
-  <title>Global NoomiPlayer List</title>
+  <title>Global NoomiPlayer List · v1.0.5</title>
   <link rel="stylesheet" href="style.css?v=1.0.5">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5843759068830952"
      crossorigin="anonymous"></script>
@@ -12,17 +12,20 @@
   <style>
     .skin-upload-preview {
       display:block;width:150px;height:150px;object-fit:contain;
-      background:#0b111c;border:1px solid rgba(136,198,255,.22);border-radius:12px;padding:10px;margin:12px 0;
+      background:radial-gradient(circle at 50% 20%, rgba(105,183,255,.16), #0b111c 75%);
+      border:1px solid rgba(143,202,255,.28);border-radius:14px;padding:10px;margin:12px 0;
+      box-shadow:0 12px 28px rgba(0,0,0,.35);
     }
     .player-skin-image {
-      width:100%;height:100%;object-fit:contain;display:block;
+      position:relative;z-index:2;width:100%;height:100%;object-fit:contain;display:block;
+      filter:drop-shadow(0 12px 24px rgba(0,0,0,.45));
     }
     .skin-upload-label {
       display:block;margin-top:12px;margin-bottom:7px;
-      font-size:12px;font-weight:bold;
+      font-size:12px;font-weight:800;letter-spacing:.6px;color:#cfe8ff;
     }
     .skin-upload-note {
-      font-size:12px;opacity:.72;margin-top:6px;
+      font-size:12px;opacity:.76;margin-top:6px;color:var(--muted);
     }
     .skin-placeholder {
       width:100%;height:100%;
@@ -33,50 +36,29 @@
     }
 
     .player-badges {
-      display:inline-flex;
-      align-items:center;
-      gap:6px;
-      margin-left:8px;
-      vertical-align:middle;
-      flex-wrap:wrap;
+      display:inline-flex;align-items:center;gap:6px;
+      margin-left:8px;vertical-align:middle;flex-wrap:wrap;
     }
     .badge-submissions {
-      display:inline-flex;
-      align-items:center;
+      display:inline-flex;align-items:center;
       background:linear-gradient(135deg, #e5384a, #b52132);
-      color:#fff;
-      font-size:10px;
-      font-weight:800;
-      letter-spacing:0.05em;
-      padding:3px 8px;
-      border-radius:999px;
-      line-height:1.25;
-      text-transform:uppercase;
-      box-shadow:0 4px 12px rgba(229,56,74,.25);
+      color:#fff;font-size:10px;font-weight:800;letter-spacing:.06em;
+      padding:3px 9px;border-radius:999px;line-height:1.25;text-transform:uppercase;
+      box-shadow:0 4px 14px rgba(229,56,74,.32);
     }
     .badge-new {
-      display:inline-flex;
-      align-items:center;
+      display:inline-flex;align-items:center;
       background:linear-gradient(135deg, #2fb368, #1f7d47);
-      color:#fff;
-      font-size:10px;
-      font-weight:800;
-      letter-spacing:0.05em;
-      padding:3px 8px;
-      border-radius:999px;
-      line-height:1.25;
-      text-transform:uppercase;
-      box-shadow:0 4px 12px rgba(47,179,104,.25);
+      color:#fff;font-size:10px;font-weight:800;letter-spacing:.06em;
+      padding:3px 9px;border-radius:999px;line-height:1.25;text-transform:uppercase;
+      box-shadow:0 4px 14px rgba(47,179,104,.32);
     }
 
     .submit-field-group {
       margin-bottom:12px;
     }
     .submit-field-group label {
-      display:block;
-      margin-bottom:6px;
-      font-size:12px;
-      font-weight:700;
+      display:block;margin-bottom:6px;font-size:12px;font-weight:700;color:#d8ecff;
     }
     .submit-field-group select,
     .submit-field-group input[type="text"],
@@ -85,216 +67,41 @@
       width:100%;
     }
     .video-source-toggle {
-      display:flex;
-      gap:8px;
-      margin-bottom:10px;
+      display:flex;gap:8px;margin-bottom:10px;
     }
     .video-source-btn {
-      flex:1;
-      padding:10px 12px;
+      flex:1;padding:10px 12px;
+    }
+    .video-source-btn.is-active {
+      border-color:rgba(245,196,81,.72);
+      background:linear-gradient(135deg, rgba(245,196,81,.18), rgba(21,33,52,.95));
+      color:#fff;
     }
     .submit-rules-label {
-      display:flex;
-      align-items:flex-start;
-      gap:8px;
-      font-size:12px;
-      line-height:1.45;
-      margin:12px 0;
-      cursor:pointer;
+      display:flex;align-items:flex-start;gap:8px;
+      font-size:12px;line-height:1.45;margin:12px 0;cursor:pointer;color:var(--muted);
     }
     .submit-rules-label input[type="checkbox"] {
-      margin-top:2px;
-      flex-shrink:0;
+      margin-top:2px;flex-shrink:0;accent-color:var(--gold);
     }
 
     .profile-submission-card {
-      border:1px solid rgba(145,204,255,.16);
-      border-radius:12px;
-      padding:13px 14px;
-      margin-bottom:10px;
-      background:rgba(13,22,36,.68);
+      border:1px solid rgba(143,202,255,.18);
+      border-radius:14px;padding:13px 14px;margin-bottom:10px;
+      background:linear-gradient(155deg, rgba(16,27,44,.82), rgba(9,15,26,.92));
     }
     .profile-submission-top {
-      display:flex;
-      justify-content:space-between;
-      align-items:center;
-      gap:8px;
-      margin-bottom:6px;
-    }
-    .submission-status-badge {
-      font-size:10px;
-      font-weight:800;
-      letter-spacing:0.06em;
-      padding:3px 9px;
-      border-radius:999px;
-      text-transform:uppercase;
-    }
-    .submission-status-pending {
-      background:rgba(245,196,81,.18);
-      color:#ffe082;
-      border:1px solid rgba(245,196,81,.35);
-    }
-    .submission-status-accepted {
-      background:rgba(47,179,104,.22);
-      color:#8ce9b1;
-      border:1px solid rgba(47,179,104,.38);
-    }
-    .submission-status-rejected {
-      background:rgba(229,56,74,.22);
-      color:#ff9aa5;
-      border:1px solid rgba(229,56,74,.38);
-    }
-    .reject-reason-box {
-      margin-top:8px;
-      padding:9px 11px;
-      border-radius:10px;
-      background:rgba(229,56,74,.14);
-      border:1px solid rgba(229,56,74,.35);
-      color:#ffc2c8;
-      font-size:12px;
-      line-height:1.45;
-    }
-    .reject-reason-box strong {
-      color:#fff;
+      display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;
     }
     .profile-submission-actions {
-      display:flex;
-      gap:8px;
-      margin-top:10px;
-      flex-wrap:wrap;
+      display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;
     }
 
-    /* Info & Legal Tabs + FAQ */
-    .info-tabs {
-      display:flex;
-      flex-wrap:wrap;
-      gap:6px;
-      margin:12px 0 16px;
-    }
-    .info-tab-btn {
-      padding:7px 11px;
-      border-radius:999px;
-      border:1px solid rgba(145,204,255,.25);
-      background:rgba(13,22,36,.75);
-      color:#cfe8ff;
-      font-size:11px;
-      font-weight:700;
-      cursor:pointer;
-    }
-    .info-tab-btn.active {
-      background:rgba(245,196,81,.18);
-      border-color:rgba(245,196,81,.65);
-      color:#ffe699;
-    }
-    .faq-item {
-      margin-bottom:10px;
-      padding-bottom:8px;
-      border-bottom:1px solid rgba(145,204,255,.12);
-    }
-    .faq-item:last-child {
-      border-bottom:none;
-      margin-bottom:0;
-      padding-bottom:0;
-    }
-    .faq-item h4 {
-      margin:0 0 4px;
-      font-size:13px;
-      color:#ffe699;
-    }
-    .faq-item p {
-      margin:0;
-      font-size:12px;
-      line-height:1.5;
-      opacity:.9;
-    }
-    .legal-copy p,
-    .legal-copy li {
-      font-size:12px;
-      line-height:1.55;
-      opacity:.9;
-    }
-    .legal-copy ul {
-      padding-left:18px;
-      margin:6px 0 10px;
-    }
-
-    /* Admin moderation queue */
-    .admin-submission-card {
-      border:1px solid rgba(145,204,255,.18);
-      border-radius:12px;
-      padding:12px;
-      margin-bottom:10px;
-      background:rgba(13,22,36,.72);
-    }
-    .admin-reject-input {
-      width:100%;
-      margin-top:8px;
-      padding:8px 10px;
-      border-radius:8px;
-      border:1px solid rgba(229,56,74,.4);
-      background:rgba(10,16,28,.9);
-      color:#fff;
-      font-size:12px;
-    }
-    .admin-mod-actions {
-      display:flex;
-      gap:8px;
-      margin-top:8px;
-      flex-wrap:wrap;
-    }
-
-    .footer-links {
-      display:flex;
-      flex-wrap:wrap;
-      justify-content:center;
-      gap:12px;
-      margin-top:12px;
-      font-size:12px;
-    }
-    .footer-links button {
-      background:none;
-      border:none;
-      color:#9ad1ff;
-      cursor:pointer;
-      padding:0;
-      font-size:12px;
-    }
-    .footer-links button:hover {
-      text-decoration:underline;
-    }
-
-    .site-credits {
-      margin-top:20px;
-      padding-top:18px;
-      border-top:1px solid rgba(145,204,255,.14);
-      display:flex;
-      flex-direction:column;
-      gap:7px;
-      font-size:12px;
-      opacity:.85;
-    }
-    .site-credits p {
-      margin:0;
-      letter-spacing:0.4px;
-    }
     .site-credits a {
-      color:#9ad1ff;
-      text-decoration:none;
+      color:#9ad1ff;text-decoration:none;
     }
     .site-credits a:hover {
-      text-decoration:underline;
-    }
-    .site-version-badge {
-      display:inline-block;
-      margin-top:14px;
-      padding:5px 12px;
-      border-radius:999px;
-      font-size:11px;
-      font-weight:800;
-      letter-spacing:1.4px;
-      color:#ffe699;
-      background:rgba(245,196,81,.1);
-      border:1px solid rgba(245,196,81,.28);
+      color:var(--gold);text-decoration:underline;
     }
   </style>
 </head>
@@ -344,7 +151,7 @@
   <main>
     <section id="homePage" class="home-page">
       <section class="home-hero">
-        <div class="hero-season-pill" data-i18n="hero_pill">❄ WINTER SEASON · NEW YEAR EDITION</div>
+        <div class="hero-season-pill" data-i18n="hero_pill">❄ WINTER SEASON · v1.0.5 EDITION</div>
         <h1>NOOMI<span>PLAYER LIST</span></h1>
         <p data-i18n="hero_desc">Official global leaderboard for NoomiPlayer tricks, categories, and verified completions.</p>
 
@@ -368,7 +175,7 @@
             <span data-i18n="metric_categories">CATEGORIES</span>
           </div>
           <div class="hero-metric">
-            <strong>v1.0.3</strong>
+            <strong>v1.0.5</strong>
             <span data-i18n="metric_build">WINTER BUILD</span>
           </div>
         </div>
@@ -524,7 +331,6 @@
         <button type="button" class="info-tab-btn" data-info-tab="rules" data-i18n="tab_rules">Rules</button>
       </div>
 
-      <!-- ABOUT -->
       <div id="infoTab-about" class="info-tab-panel">
         <div class="info-modal-card">
           <h3 data-i18n="about_heading">ABOUT NOOMILIST</h3>
@@ -537,11 +343,10 @@
         </div>
         <div class="info-modal-card">
           <h3 data-i18n="build_heading">BUILD & SEASON</h3>
-          <p>Version: <strong>1.0.3</strong> · New Year Winter Edition (Updated Dec 2026)</p>
+          <p>Version: <strong>1.0.5</strong> · Winter Season Edition (Updated Dec 2026)</p>
         </div>
       </div>
 
-      <!-- FAQ -->
       <div id="infoTab-faq" class="info-tab-panel hidden">
         <div class="info-modal-card">
           <div class="faq-item">
@@ -563,7 +368,6 @@
         </div>
       </div>
 
-      <!-- CONTACTS -->
       <div id="infoTab-contacts" class="info-tab-panel hidden">
         <div class="info-modal-card">
           <h3 data-i18n="contacts_heading">CONTACT & COLLABORATION</h3>
@@ -573,7 +377,6 @@
         </div>
       </div>
 
-      <!-- PRIVACY POLICY -->
       <div id="infoTab-privacy" class="info-tab-panel hidden legal-copy">
         <div class="info-modal-card">
           <h3 data-i18n="privacy_heading">PRIVACY POLICY</h3>
@@ -587,7 +390,6 @@
         </div>
       </div>
 
-      <!-- RULES -->
       <div id="infoTab-rules" class="info-tab-panel hidden legal-copy">
         <div class="info-modal-card">
           <h3 data-i18n="rules_heading">SUBMISSION & COMMUNITY RULES</h3>
@@ -701,8 +503,7 @@
             <button
               type="button"
               id="sourceLinkBtn"
-              class="secondary-btn video-source-btn"
-              style="border-color:rgba(245,196,81,0.65);color:#fff;"
+              class="secondary-btn video-source-btn is-active"
             >TIKTOK LINK</button>
             <button
               type="button"
@@ -749,7 +550,6 @@
       <div class="modal-tag">CONTROL CENTER</div>
       <h2>ADMIN PANEL</h2>
 
-      <!-- MODERATION QUEUE (APPROVE / REJECT WITH REASON) -->
       <section class="admin-section">
         <h3>SUBMISSIONS MODERATION</h3>
         <div id="adminSubmissionsQueue">
@@ -758,7 +558,6 @@
         <p id="adminModerationMessage" class="form-message"></p>
       </section>
 
-      <!-- ADD PLAYER -->
       <section class="admin-section">
         <h3>ADD PLAYER</h3>
 
@@ -779,7 +578,6 @@
         <p id="adminPlayerMessage" class="form-message"></p>
       </section>
 
-      <!-- SWAP PLAYER RANKS -->
       <section class="admin-section">
         <h3>SWAP PLAYER RANKS</h3>
 
@@ -800,7 +598,6 @@
         <p id="swapRanksMessage" class="form-message"></p>
       </section>
 
-      <!-- ADD ELEMENT -->
       <section class="admin-section">
         <h3>ADD ELEMENT</h3>
 
@@ -836,7 +633,6 @@
         <p id="adminElementMessage" class="form-message"></p>
       </section>
 
-      <!-- SWAP ELEMENTS -->
       <section class="admin-section">
         <h3>SWAP ELEMENT POSITIONS</h3>
 
@@ -925,7 +721,7 @@
           nav_contacts: 'Contacts',
           nav_signin: 'Sign in',
           nav_signup: 'Sign up',
-          hero_pill: '❄ WINTER SEASON · NEW YEAR EDITION',
+          hero_pill: '❄ WINTER SEASON · v1.0.5 EDITION',
           hero_desc: 'Official global leaderboard for NoomiPlayer tricks, categories, and verified completions.',
           explore_ranking: 'EXPLORE RANKING',
           browse_elements: 'BROWSE ELEMENTS',
@@ -960,7 +756,7 @@
           nav_contacts: 'Контакты',
           nav_signin: 'Войти',
           nav_signup: 'Регистрация',
-          hero_pill: '❄ ЗИМНИЙ СЕЗОН · НОВОГОДНЕЕ ИЗДАНИЕ',
+          hero_pill: '❄ ЗИМНИЙ СЕЗОН · СБОРКА v1.0.5',
           hero_desc: 'Официальный глобальный рейтинг трюков, категорий и подтверждённых прохождений NoomiPlayer.',
           explore_ranking: 'ОТКРЫТЬ РЕЙТИНГ',
           browse_elements: 'СПИСОК ЭЛЕМЕНТОВ',
@@ -995,7 +791,7 @@
           nav_contacts: 'Contacts',
           nav_signin: 'Connexion',
           nav_signup: 'Inscription',
-          hero_pill: '❄ SAISON HIVER · ÉDITION NOUVEL AN',
+          hero_pill: '❄ SAISON HIVER · ÉDITION v1.0.5',
           hero_desc: 'Classement mondial officiel des tricks, catégories et validations NoomiPlayer.',
           explore_ranking: 'VOIR LE CLASSEMENT',
           browse_elements: 'VOIR LES ÉLÉMENTS',
@@ -1055,7 +851,17 @@
         btn.addEventListener('click', () => openInfoTab(btn.dataset.openInfo));
       });
 
-      // Helper for script.js to render rejection reason consistently
+      const linkBtn = document.getElementById('sourceLinkBtn');
+      const galleryBtn = document.getElementById('sourceGalleryBtn');
+      linkBtn?.addEventListener('click', () => {
+        linkBtn.classList.add('is-active');
+        galleryBtn?.classList.remove('is-active');
+      });
+      galleryBtn?.addEventListener('click', () => {
+        galleryBtn.classList.add('is-active');
+        linkBtn?.classList.remove('is-active');
+      });
+
       window.renderRejectReasonBox = function (reason) {
         if (!reason) return '';
         const div = document.createElement('div');
@@ -1066,8 +872,8 @@
         div.appendChild(document.createTextNode(reason));
         return div.outerHTML;
       };
-      
-      window.addEventListener("noomi:langchange", (e) => applyLang(e.detail.lang));
+
+      window.addEventListener('noomi:langchange', (e) => applyLang(e.detail.lang));
       applyLang(localStorage.getItem('noomi_lang') || 'en');
     })();
   </script>
