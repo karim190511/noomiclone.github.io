@@ -1538,3 +1538,106 @@ a:visited {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* 1. Живой градиент на заголовке + свечение гирлянды */
+.home-hero h1 {
+  background: linear-gradient(180deg, #ffffff 15%, #dceeff 65%, #8ecaff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 10px 28px rgba(105, 183, 255, 0.16));
+}
+
+.home-hero h1 span {
+  -webkit-text-fill-color: var(--red);
+  filter: drop-shadow(0 12px 32px rgba(229, 56, 74, 0.35));
+}
+
+.topbar::after {
+  animation: garland-pulse 2.6s ease-in-out infinite alternate;
+}
+
+@keyframes garland-pulse {
+  0% { filter: drop-shadow(0 0 4px rgba(245, 196, 81, 0.35)); opacity: 0.88; }
+  100% { filter: drop-shadow(0 0 10px rgba(229, 56, 74, 0.55)); opacity: 1; }
+}
+
+/* 2. Снег с лёгким боковым сносом (уважает reduce-motion) */
+@keyframes ny-snow {
+  to {
+    background-position: 36px 220px, -24px 220px, 18px 220px, -30px 220px;
+  }
+}
+
+/* 3. Скользящий световой блик на карточках игроков и подиуме */
+.player-card::before,
+.podium-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.08) 45%,
+    rgba(245, 196, 81, 0.12) 50%,
+    transparent 75%
+  );
+  transform: translateX(-130%);
+  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.player-card:hover::before,
+.podium-card:hover::before {
+  transform: translateX(130%);
+}
+
+.podium-card.podium-1 {
+  box-shadow: 0 0 0 1px rgba(245, 196, 81, 0.22), 0 18px 42px rgba(245, 196, 81, 0.14);
+}
+
+/* 4. Объёмная «ледяная» витрина вместо плоского прямоугольника */
+.skin-placeholder {
+  border-radius: 16px;
+  backdrop-filter: blur(6px);
+  overflow: hidden;
+}
+
+.skin-placeholder::after {
+  content: "";
+  position: absolute;
+  inset: -50%;
+  background: conic-gradient(
+    from 120deg,
+    transparent,
+    rgba(105, 183, 255, 0.22),
+    rgba(245, 196, 81, 0.22),
+    transparent 65%
+  );
+  animation: holo-spin 9s linear infinite;
+}
+
+@keyframes holo-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* 5. Тактильный отклик кнопок и карточек */
+.primary-btn, .secondary-btn, .account-btn, .admin-btn, .info-card {
+  will-change: transform;
+}
+
+.primary-btn:active, .secondary-btn:active, .player-card:active {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar::after,
+  .skin-placeholder::after {
+    animation: none;
+  }
+  .player-card::before,
+  .podium-card::before {
+    display: none;
+  }
+}
