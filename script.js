@@ -18,7 +18,8 @@ document.addEventListener("DOMContentLoaded", () => {
     "715bc0f9-febc-488e-bd9f-db1277b9b374", // бабич
     "facdf26c-6c65-4134-9179-d573c89bb468", // хтерион
     "e4becc3f-ce81-4827-9f15-1baf49c30ebc", // обилоид
-    "790c83d1-054a-43d3-9902-55c2295e3d41"  // гнойный
+    "790c83d1-054a-43d3-9902-55c2295e3d41",  // гнойный
+    "28c746e7-078d-4035-b627-d6a269e06b40" // оверлорд
   ];
 
   const ADMIN_EMAILS = [
@@ -26,7 +27,8 @@ document.addEventListener("DOMContentLoaded", () => {
     "ivantyurin12@gmail.com",
     "ilacasin80@gmail.com",
     "gleb13460@gmail.com",
-    "mihailkolob245@gmail.com"
+    "mihailkolob245@gmail.com",
+    "adanok96@gmail.com"
   ];
 
   const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
