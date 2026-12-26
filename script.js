@@ -18,8 +18,8 @@ document.addEventListener("DOMContentLoaded", () => {
     "715bc0f9-febc-488e-bd9f-db1277b9b374", // бабич
     "facdf26c-6c65-4134-9179-d573c89bb468", // хтерион
     "e4becc3f-ce81-4827-9f15-1baf49c30ebc", // обилоид
-    "790c83d1-054a-43d3-9902-55c2295e3d41",  // гнойный
-    "28c746e7-078d-4035-b627-d6a269e06b40" // оверлорд
+    "790c83d1-054a-43d3-9902-55c2295e3d41", // гнойный
+    "28c746e7-078d-4035-b627-d6a269e06b40"  // оверлорд
   ];
 
   const ADMIN_EMAILS = [
@@ -1951,7 +1951,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("sort").addEventListener("change", renderPlayers);
 
   // ==========================================
-  // ELEMENTS RENDER & DELETE
+  // ELEMENTS RENDER & FORCE DELETE
   // ==========================================
 
   function renderElements() {
@@ -2004,21 +2004,95 @@ document.addEventListener("DOMContentLoaded", () => {
     if (element) openElementProfile(element);
   });
 
+  async function forceDeleteElementEverywhere(element) {
+    const elementId = element.id;
+    const pts = Number(element.points || 0);
+
+    // 1. Находим все комплишены этого элемента у игроков
+    const { data: linkedCompletions, error: fetchErr } = await supabase
+      .from("noomi_player_completions")
+      .select("id, player_id")
+      .eq("element_id", elementId);
+    if (fetchErr) throw fetchErr;
+
+    // 2. Удаляем комплишены у всех игроков
+    if (linkedCompletions?.length) {
+      const { error: delCompErr } = await supabase
+        .from("noomi_player_completions")
+        .delete()
+        .eq("element_id", elementId);
+      if (delCompErr) throw delCompErr;
+
+      // 3. Пересчитываем очки и hardest затронутым игрокам
+      const affectedPlayerIds = [...new Set(linkedCompletions.map(c => String(c.player_id)).filter(Boolean))];
+      for (const playerId of affectedPlayerIds) {
+        const player = players.find(p => String(p.id) === playerId);
+        if (!player) continue;
+
+        const { data: remainingComps } = await supabase
+          .from("noomi_player_completions")
+          .select("element_id")
+          .eq("player_id", playerId);
+
+        const remainingIds = (remainingComps || []).map(r => String(r.element_id));
+        const remainingElements = elements.filter(el => remainingIds.includes(String(el.id)));
+
+        let nextHardest = player.hardest || "";
+        if (normalizeName(player.hardest) === normalizeName(element.name)) {
+          if (!remainingElements.length) {
+            nextHardest = "";
+          } else {
+            const best = [...remainingElements].sort((a, b) => Number(b.points || 0) - Number(a.points || 0))[0];
+            nextHardest = best?.name || "";
+          }
+        }
+
+        const nextPoints = Math.max(0, Number(player.points || 0) - pts);
+        await supabase
+          .from("noomi_players")
+          .update({ points: nextPoints, hardest: nextHardest })
+          .eq("id", playerId);
+      }
+    }
+
+    // 4. Отвязываем submissions, если они ссылаются на element_id
+    await supabase
+      .from("noomi_submissions")
+      .update({ element_id: null })
+      .eq("element_id", elementId)
+      .then(() => {});
+
+    // 5. Удаляем сам элемент с сайта
+    const { error: delErr } = await supabase
+      .from("noomi_elements")
+      .delete()
+      .eq("id", elementId);
+    if (delErr) throw delErr;
+  }
+
   $("elementTable").addEventListener("click", async event => {
     const button = event.target.closest(".delete-element-btn");
     if (!button || !isAdmin()) return;
     const elementId = button.dataset.elementId;
     const element = elements.find(e => String(e.id) === String(elementId));
-    if (!element || !confirm(`Delete "${element.name}"?`)) return;
+    if (!element) return;
+
+    const linkedCount = (
+      await supabase
+        .from("noomi_player_completions")
+        .select("id", { count: "exact", head: true })
+        .eq("element_id", elementId)
+    ).count || 0;
+
+    const confirmText = linkedCount > 0
+      ? `Удалить "${element.name}" принудительно? Оно также удалится у игроков (${linkedCount} компл.).`
+      : `Delete "${element.name}"?`;
+
+    if (!confirm(confirmText)) return;
 
     button.disabled = true;
     try {
-      const { count, error } = await supabase.from("noomi_player_completions").select("id", { count: "exact", head: true }).eq("element_id", elementId);
-      if (error) throw error;
-      if (count > 0) return alert(`Cannot delete "${element.name}": ${count} completion(s) linked.`);
-
-      const { error: delErr } = await supabase.from("noomi_elements").delete().eq("id", elementId);
-      if (delErr) throw delErr;
+      await forceDeleteElementEverywhere(element);
       await loadData();
     } catch (error) {
       alert("Could not delete element: " + error.message);
