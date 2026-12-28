@@ -261,7 +261,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==========================================
-  // ADMIN SUBMISSIONS QUEUE & OVERVIEW
+  // ADMIN OVERVIEW (WITHOUT SUBMISSIONS QUEUE)
   // ==========================================
 
   function renderAdminSubmissionsSummary() {
@@ -292,6 +292,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <div>
           <div style="font-size:11px;letter-spacing:0.08em;opacity:0.72;font-weight:700;">SUBMISSIONS OVERVIEW</div>
           <div style="font-size:13px;opacity:0.85;margin-top:2px;">Accepted: <strong>${accepted}</strong> · Rejected: <strong>${rejected}</strong></div>
+          <div style="font-size:11px;opacity:0.65;margin-top:4px;">Модерация заявок перенесена в профили игроков.</div>
         </div>
         <div style="display:flex;gap:12px;">
           <div style="padding:8px 12px;border-radius:8px;background:rgba(245,196,81,0.14);border:1px solid rgba(245,196,81,0.35);text-align:center;">
@@ -307,126 +308,15 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
   }
 
-  function renderAdminSubmissionsQueue() {
-    const container = $("adminSubmissionsQueue");
-    if (!container) return;
-
-    if (!isAdmin()) {
-      container.innerHTML = `<p class="empty-state">Admin access required.</p>`;
-      return;
+  // Полностью скрываем очередь заявок внутри админ-панели
+  function clearAdminSubmissionsQueue() {
+    const queue = $("adminSubmissionsQueue");
+    if (queue) {
+      queue.innerHTML = "";
+      queue.classList.add("hidden");
     }
-
-    const pendingSubs = (submissions || []).filter(isPendingSubmission);
-    if (!pendingSubs.length) {
-      container.innerHTML = `<p class="empty-state">No pending submissions.</p>`;
-      return;
-    }
-
-    container.innerHTML = pendingSubs.map(sub => {
-      const videoUrl = safeVideoUrl(sub.video_url || sub.tiktok);
-      const categoryInfo = getSubmissionCategoryInfo(sub);
-      const elName = sub.element_name || sub.element || "Unknown element";
-      const cleanNotes = formatSubmissionNotes(sub.notes);
-
-      return `
-        <div class="admin-submission-card" data-sub-id="${escapeHTML(sub.id)}">
-          <div>
-            <strong>${escapeHTML(sub.username || "Player")}</strong> —
-            <span>${escapeHTML(elName)}</span>
-            ${categoryInfo.label ? ` <em>(${escapeHTML(categoryInfo.label)})</em>` : ""}
-          </div>
-          <div style="font-size:12px;opacity:.78;margin-top:4px;">
-            ${escapeHTML(timeAgo(sub.created_at))}
-            ${videoUrl ? ` · <a href="${escapeHTML(videoUrl)}" target="_blank" rel="noopener noreferrer">OPEN VIDEO</a>` : ""}
-          </div>
-          ${cleanNotes ? `<div style="font-size:12px;opacity:.85;margin-top:4px;">${escapeHTML(cleanNotes)}</div>` : ""}
-          <input type="text" class="admin-reject-input" placeholder="Reason for rejection (visible to player)...">
-          <div class="admin-mod-actions">
-            <button type="button" class="primary-btn admin-approve-btn" data-sub-id="${escapeHTML(sub.id)}">ACCEPT</button>
-            <button type="button" class="danger-btn admin-reject-btn" data-sub-id="${escapeHTML(sub.id)}">REJECT WITH REASON</button>
-          </div>
-        </div>
-      `;
-    }).join("");
-
-    container.querySelectorAll(".admin-approve-btn").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        if (!isAdmin()) return;
-        const subId = btn.dataset.subId;
-        const targetSub = submissions.find(s => String(s.id) === String(subId));
-        if (!targetSub) return;
-
-        const player = players.find(p => belongsToPlayer(targetSub, p));
-        const card = btn.closest(".admin-submission-card");
-        card?.querySelectorAll("button").forEach(b => (b.disabled = true));
-        btn.textContent = "APPROVING...";
-        message("adminModerationMessage", "Approving submission...");
-
-        try {
-          if (player) {
-            const matchedElement = targetSub.element_id
-              ? elements.find(e => String(e.id) === String(targetSub.element_id)) || null
-              : null;
-            await applyAcceptedSubmission({
-              submission: targetSub,
-              player,
-              matchedElement,
-              customCategory: getSubmissionCategoryInfo(targetSub).key
-            });
-          }
-
-          const { error } = await supabase
-            .from("noomi_submissions")
-            .update({ status: "accepted", reject_reason: null })
-            .eq("id", subId);
-          if (error) throw error;
-
-          message("adminModerationMessage", "Submission accepted.");
-          await loadData();
-        } catch (err) {
-          console.error("Admin approve error:", err);
-          message("adminModerationMessage", "Error: " + err.message);
-          card?.querySelectorAll("button").forEach(b => (b.disabled = false));
-          btn.textContent = "ACCEPT";
-        }
-      });
-    });
-
-    container.querySelectorAll(".admin-reject-btn").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        if (!isAdmin()) return;
-        const subId = btn.dataset.subId;
-        const card = btn.closest(".admin-submission-card");
-        const reasonInput = card?.querySelector(".admin-reject-input");
-        const reason = String(reasonInput?.value || "").trim();
-
-        if (!reason) {
-          message("adminModerationMessage", "Write a Reason before rejecting.");
-          reasonInput?.focus();
-          return;
-        }
-
-        card?.querySelectorAll("button").forEach(b => (b.disabled = true));
-        btn.textContent = "REJECTING...";
-        message("adminModerationMessage", "Rejecting with Reason...");
-
-        try {
-          const { error } = await supabase
-            .from("noomi_submissions")
-            .update({ status: "rejected", reject_reason: reason })
-            .eq("id", subId);
-          if (error) throw error;
-
-          message("adminModerationMessage", "Submission rejected with Reason.");
-          await loadData();
-        } catch (err) {
-          console.error("Admin reject error:", err);
-          message("adminModerationMessage", "Error: " + err.message);
-          card?.querySelectorAll("button").forEach(b => (b.disabled = false));
-          btn.textContent = "REJECT WITH REASON";
-        }
-      });
-    });
+    const modMsg = $("adminModerationMessage");
+    if (modMsg) modMsg.textContent = "";
   }
 
   function getPlayerPendingSubmissionsCount(player) {
@@ -964,7 +854,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function updateAccountUI() {
     $("adminPanelBtn").classList.toggle("hidden", !isAdmin());
     renderAdminSubmissionsSummary();
-    renderAdminSubmissionsQueue();
+    clearAdminSubmissionsQueue();
 
     const accountBtn = $("accountBtn");
     if (currentUser) {
@@ -1339,8 +1229,34 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==========================================
-  // LOAD DATA & REALTIME
+  // LOAD DATA (WITH PAGINATION > 1000) & REALTIME
   // ==========================================
+
+  async function fetchAllSubmissions() {
+    const pageSize = 1000;
+    let all = [];
+    let from = 0;
+
+    while (true) {
+      const { data, error } = await supabase
+        .from("noomi_submissions")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .range(from, from + pageSize - 1);
+
+      if (error) {
+        console.error("Submissions loading error:", error);
+        return all;
+      }
+      if (!data || data.length === 0) break;
+
+      all = all.concat(data);
+      if (data.length < pageSize) break;
+      from += pageSize;
+    }
+
+    return all;
+  }
 
   function updateHeroMetrics() {
     if ($("heroPlayersCount")) $("heroPlayersCount").textContent = String(players.length);
@@ -1348,23 +1264,23 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function loadData() {
-    const [playerResult, elementResult, submissionResult] = await Promise.all([
+    const [playerResult, elementResult, allSubmissions] = await Promise.all([
       supabase.from("noomi_players").select("*"),
       supabase.from("noomi_elements").select("*"),
-      supabase.from("noomi_submissions").select("*").order("created_at", { ascending: false })
+      fetchAllSubmissions()
     ]);
 
     if (playerResult.error) return alert("Players loading error: " + playerResult.error.message);
     if (elementResult.error) return alert("Elements loading error: " + elementResult.error.message);
 
-    submissions = submissionResult.error ? [] : (submissionResult.data || []);
+    submissions = allSubmissions || [];
     players = playerResult.data || [];
     elements = elementResult.data || [];
 
     updateHeroMetrics();
     syncCategoryOptions();
     renderAdminSubmissionsSummary();
-    renderAdminSubmissionsQueue();
+    clearAdminSubmissionsQueue();
     renderSwapPlayerOptions();
     renderSwapElementOptions();
     renderPlayers();
@@ -1573,9 +1489,9 @@ document.addEventListener("DOMContentLoaded", () => {
       <p class="empty-state">Loading winter profile data...</p>
     `;
 
-    const [completionsRes, submissionsRes] = await Promise.all([
+    const [completionsRes, allSubs] = await Promise.all([
       supabase.from("noomi_player_completions").select("*").eq("player_id", player.id).order("created_at", { ascending: false }),
-      supabase.from("noomi_submissions").select("*").order("created_at", { ascending: false })
+      fetchAllSubmissions()
     ]);
 
     if (completionsRes.error) {
@@ -1584,8 +1500,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const completionData = completionsRes.data || [];
-    const allSubs = submissionsRes.error ? submissions : (submissionsRes.data || []);
-    const playerSubmissions = allSubs.filter(sub => belongsToPlayer(sub, player));
+    const playerSubmissions = (allSubs.length ? allSubs : submissions).filter(sub => belongsToPlayer(sub, player));
     const playerPendingCount = playerSubmissions.filter(isPendingSubmission).length;
     const completedElementIds = new Set(completionData.map(c => String(c.element_id)));
 
@@ -2126,7 +2041,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!isAdmin()) return;
     syncCategoryOptions();
     renderAdminSubmissionsSummary();
-    renderAdminSubmissionsQueue();
+    clearAdminSubmissionsQueue();
     renderSwapPlayerOptions();
     renderSwapElementOptions();
     openModal("adminModal");
