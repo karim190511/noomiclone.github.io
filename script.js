@@ -947,7 +947,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const fullNotes = notes ? `${sourcePrefix} ${notes}` : sourcePrefix;
       const { error } = await supabase.from("noomi_submissions").insert([{
         user_id: currentUser.id, username: getUsername(currentUser), element: elementName, element_name: elementName,
-        list_type: category, element_id: matchedElement ? matchedElement.id : null, is_other: isOther,
+        category: category, element_id: matchedElement ? matchedElement.id : null, is_other: isOther,
         tiktok: videoUrl, video_url: videoUrl, notes: fullNotes, status: "pending", reject_reason: null
       }]);
       if (error) throw error;
