@@ -12,6 +12,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
   const NEW_PLAYER_DAYS = 3;
 
+  const LAST_PROFILE_KEY = "noomi_last_profile_player_id";
+  const LAST_VIEW_KEY = "noomi_last_view";
+  const LAST_PROFILE_SCROLL_KEY = "noomi_last_profile_scroll";
+
   const ADMIN_UIDS = [
     "b3a0e864-75bb-46c3-bc1b-e2f289be977c", // я
     "dfef1a97-7910-4d92-825f-f1432d8a05da", // Наисильнейший
@@ -19,8 +23,8 @@ document.addEventListener("DOMContentLoaded", () => {
     "facdf26c-6c65-4134-9179-d573c89bb468", // хтерион
     "e4becc3f-ce81-4827-9f15-1baf49c30ebc", // обилоид
     "790c83d1-054a-43d3-9902-55c2295e3d41", // гнойный
-    "28c746e7-078d-4035-b627-d6a269e06b40",  // оверлорд
-    "66ae7b38-2190-45d6-ae40-12d6ae237d8f" // нуми ярость
+    "28c746e7-078d-4035-b627-d6a269e06b40", // оверлорд
+    "66ae7b38-2190-45d6-ae40-12d6ae237d8f"  // нуми ярость
   ];
 
   const ADMIN_EMAILS = [
@@ -46,6 +50,133 @@ document.addEventListener("DOMContentLoaded", () => {
   let submissionRefreshInterval = null;
   let submissionsChannel = null;
   let submissionVideoMode = "link"; // "link" | "gallery"
+  let isRestoringProfile = false;
+  let ensurePlayerProfilePromise = null;
+
+  // ==========================================
+  // PROFILE & VIEW STATE PERSISTENCE
+  // ==========================================
+
+  function saveProfileState(playerId) {
+    try {
+      if (playerId) {
+        localStorage.setItem(LAST_PROFILE_KEY, String(playerId));
+        sessionStorage.setItem(LAST_PROFILE_KEY, String(playerId));
+      } else {
+        localStorage.removeItem(LAST_PROFILE_KEY);
+        sessionStorage.removeItem(LAST_PROFILE_KEY);
+        localStorage.removeItem(LAST_PROFILE_SCROLL_KEY);
+        sessionStorage.removeItem(LAST_PROFILE_SCROLL_KEY);
+      }
+    } catch {}
+  }
+
+  function getSavedProfileId() {
+    try {
+      return (
+        sessionStorage.getItem(LAST_PROFILE_KEY) ||
+        localStorage.getItem(LAST_PROFILE_KEY) ||
+        ""
+      );
+    } catch {
+      return "";
+    }
+  }
+
+  function getProfileScrollContainer() {
+    return $("profileModal")?.querySelector(".modal-box") || $("profileModal");
+  }
+
+  function saveProfileScroll(scrollTop) {
+    try {
+      const val = String(Math.max(0, Math.round(Number(scrollTop || 0))));
+      sessionStorage.setItem(LAST_PROFILE_SCROLL_KEY, val);
+      localStorage.setItem(LAST_PROFILE_SCROLL_KEY, val);
+    } catch {}
+  }
+
+  function getSavedProfileScroll() {
+    try {
+      const raw =
+        sessionStorage.getItem(LAST_PROFILE_SCROLL_KEY) ||
+        localStorage.getItem(LAST_PROFILE_SCROLL_KEY) ||
+        "0";
+      const parsed = Number(raw);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  function saveViewState(view) {
+    try {
+      localStorage.setItem(LAST_VIEW_KEY, view);
+    } catch {}
+  }
+
+  async function restoreSavedProfileIfNeeded() {
+    if (isRestoringProfile) return;
+    const modal = $("profileModal");
+    if (!modal || !modal.classList.contains("hidden")) return;
+
+    const targetId = currentProfilePlayer?.id || getSavedProfileId();
+    if (!targetId || !Array.isArray(players) || !players.length) return;
+
+    const targetPlayer = players.find(p => String(p.id) === String(targetId));
+    if (!targetPlayer) return;
+
+    isRestoringProfile = true;
+    try {
+      const savedView = localStorage.getItem(LAST_VIEW_KEY);
+      if (savedView === "elements") openElements();
+      else openPlayers();
+      await openPlayerProfile(targetPlayer, {
+        preserveScroll: true,
+        scrollTopOverride: getSavedProfileScroll()
+      });
+    } finally {
+      isRestoringProfile = false;
+    }
+  }
+
+  function renderVideoPreviewHTML(videoUrl) {
+    const safe = safeVideoUrl(videoUrl);
+    if (!safe) return "";
+    const isDirectVideo =
+      /\.(mp4|mov|webm)(\?|$)/i.test(safe) ||
+      safe.includes(`/${SUBMISSION_VIDEO_BUCKET}/`);
+
+    if (isDirectVideo) {
+      return `
+        <div class="inline-video-wrapper" style="margin:8px 0 0;">
+          <video controls playsinline preload="metadata" style="width:100%;max-height:360px;border-radius:10px;background:#000;" src="${escapeHTML(safe)}"></video>
+          <div style="margin-top:4px;"><a href="${escapeHTML(safe)}" target="_blank" rel="noopener noreferrer">OPEN VIDEO IN NEW TAB ↗</a></div>
+        </div>
+      `;
+    }
+    return `<p style="margin:6px 0 0;"><a href="${escapeHTML(safe)}" target="_blank" rel="noopener noreferrer">OPEN VIDEO ↗</a></p>`;
+  }
+
+  // Не закрывать профиль при кликах внутри видеоплеера
+  $("profileModal")?.addEventListener("click", event => {
+    if (event.target.closest("video") || event.target.closest(".inline-video-wrapper")) {
+      event.stopPropagation();
+    }
+  });
+
+  // Сохранять прокрутку профиля и восстанавливать профиль при возврате из видео/галереи
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      const sc = getProfileScrollContainer();
+      if (currentProfilePlayer && sc) saveProfileScroll(sc.scrollTop);
+    } else if (document.visibilityState === "visible") {
+      restoreSavedProfileIfNeeded().catch(() => {});
+    }
+  });
+
+  window.addEventListener("pageshow", () => {
+    restoreSavedProfileIfNeeded().catch(() => {});
+  });
 
   // ==========================================
   // LISTS
@@ -130,6 +261,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!$(modalId)) return;
     closeModal(modalId);
     if (modalId === "adminModal") stopSubmissionRefresh();
+    if (modalId === "profileModal") {
+      currentProfilePlayer = null;
+      saveProfileState(null);
+    }
   });
 
   function message(id, text) {
@@ -310,7 +445,6 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
   }
 
-  // Полностью скрываем очередь заявок внутри админ-панели
   function clearAdminSubmissionsQueue() {
     const queue = $("adminSubmissionsQueue");
     if (queue) {
@@ -342,53 +476,72 @@ document.addEventListener("DOMContentLoaded", () => {
     return badges.length ? `<span class="player-badges">${badges.join("")}</span>` : "";
   }
 
+  // Защита от дублирования профиля при входе с двух устройств
   async function ensurePlayerProfile(user) {
     if (!user) return null;
+    if (ensurePlayerProfilePromise) return ensurePlayerProfilePromise;
 
-    const { data: existing, error: findError } = await supabase
-      .from("noomi_players")
-      .select("*")
-      .eq("user_id", user.id)
-      .maybeSingle();
-    if (findError) throw findError;
-    if (existing) return existing;
+    ensurePlayerProfilePromise = (async () => {
+      const { data: existing, error: findError } = await supabase
+        .from("noomi_players")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("id", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      if (findError) throw findError;
+      if (existing) return existing;
 
-    const username = String(user.user_metadata?.username || user.email?.split("@")[0] || "Player").trim();
-    const tiktokUrl = safeTikTokProfileUrl(user.user_metadata?.tiktok_url);
+      const username = String(user.user_metadata?.username || user.email?.split("@")[0] || "Player").trim();
+      const tiktokUrl = safeTikTokProfileUrl(user.user_metadata?.tiktok_url);
 
-    const { data: lastPlayer, error: rankError } = await supabase
-      .from("noomi_players")
-      .select("rank_position")
-      .order("rank_position", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (rankError) throw rankError;
+      const { data: lastPlayer, error: rankError } = await supabase
+        .from("noomi_players")
+        .select("rank_position")
+        .order("rank_position", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (rankError) throw rankError;
 
-    const nextRank = Number(lastPlayer?.rank_position || 0) + 1;
+      const nextRank = Number(lastPlayer?.rank_position || 0) + 1;
 
-    const { data: newPlayer, error: insertError } = await supabase
-      .from("noomi_players")
-      .insert({
-        user_id: user.id,
-        name: username,
-        tiktok_url: tiktokUrl,
-        points: 0,
-        first: 0,
-        hardest: "",
-        rank_position: nextRank
-      })
-      .select()
-      .single();
+      const { data: newPlayer, error: insertError } = await supabase
+        .from("noomi_players")
+        .insert({
+          user_id: user.id,
+          name: username,
+          tiktok_url: tiktokUrl,
+          points: 0,
+          first: 0,
+          hardest: "",
+          rank_position: nextRank
+        })
+        .select()
+        .single();
 
-    if (insertError) {
-      if (insertError.code === "23505") {
-        const { data: duplicate } = await supabase.from("noomi_players").select("*").eq("user_id", user.id).maybeSingle();
-        if (duplicate) return duplicate;
+      if (insertError) {
+        if (insertError.code === "23505") {
+          const { data: duplicate, error: dupErr } = await supabase
+            .from("noomi_players")
+            .select("*")
+            .eq("user_id", user.id)
+            .order("id", { ascending: true })
+            .limit(1)
+            .maybeSingle();
+          if (dupErr) throw dupErr;
+          if (duplicate) return duplicate;
+        }
+        throw insertError;
       }
-      throw insertError;
-    }
 
-    return newPlayer;
+      return newPlayer;
+    })();
+
+    try {
+      return await ensurePlayerProfilePromise;
+    } finally {
+      ensurePlayerProfilePromise = null;
+    }
   }
 
   function timeAgo(date) {
@@ -738,10 +891,10 @@ document.addEventListener("DOMContentLoaded", () => {
   // NAVIGATION & LANGUAGE
   // ==========================================
 
-  function openHome() { show("homePage"); hide("listPage"); closeMenu(); }
+  function openHome() { saveViewState("home"); show("homePage"); hide("listPage"); closeMenu(); }
   function openLists() { hide("homePage"); show("listPage"); show("playersSection"); hide("elementsSection"); closeMenu(); renderPlayers(); }
-  function openPlayers() { openLists(); $("playerTab").click(); }
-  function openElements() { openLists(); $("elementsTab").click(); }
+  function openPlayers() { saveViewState("players"); openLists(); $("playerTab").click(); }
+  function openElements() { saveViewState("elements"); openLists(); $("elementsTab").click(); }
   function closeMenu() { $("sideMenu").classList.remove("open"); $("overlay").classList.remove("open"); }
   function toggleMenu() { $("sideMenu").classList.toggle("open"); $("overlay").classList.toggle("open"); }
 
@@ -777,6 +930,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // ==========================================
 
   $("playerTab").addEventListener("click", () => {
+    saveViewState("players");
     $("playerTab").classList.add("active");
     $("elementsTab").classList.remove("active");
     show("playersSection");
@@ -786,6 +940,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   $("elementsTab").addEventListener("click", () => {
+    saveViewState("elements");
     $("elementsTab").classList.add("active");
     $("playerTab").classList.remove("active");
     hide("playersSection");
@@ -925,7 +1080,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <div style="font-size:12px;opacity:.78;">${escapeHTML(timeAgo(sub.created_at))}</div>
           ${cleanNotes ? `<p style="font-size:12px;margin:6px 0 0;">${escapeHTML(cleanNotes)}</p>` : ""}
           ${status === "rejected" ? renderRejectReason(sub.reject_reason) : ""}
-          ${videoUrl ? `<p style="margin:6px 0 0;"><a href="${escapeHTML(videoUrl)}" target="_blank" rel="noopener noreferrer">OPEN VIDEO</a></p>` : ""}
+          ${renderVideoPreviewHTML(videoUrl)}
         </div>
       `;
     }).join("");
@@ -1180,6 +1335,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const { error } = await supabase.auth.signOut();
     if (error) return alert(error.message);
     currentUser = null;
+    currentProfilePlayer = null;
+    saveProfileState(null);
     updateAccountUI();
     ["mySubmissionsModal", "adminModal", "profileModal", "editPlayerModal"].forEach(closeModal);
     await loadData();
@@ -1479,8 +1636,16 @@ document.addEventListener("DOMContentLoaded", () => {
     if (updateErr) throw updateErr;
   }
 
-  async function openPlayerProfile(player) {
+  async function openPlayerProfile(player, options = {}) {
     currentProfilePlayer = player;
+    saveProfileState(player.id);
+
+    const preserveScroll = options.preserveScroll === true;
+    const scrollContainer = getProfileScrollContainer();
+    const prevScrollTop = Number.isFinite(options.scrollTopOverride)
+      ? options.scrollTopOverride
+      : (preserveScroll && scrollContainer ? scrollContainer.scrollTop : 0);
+
     openModal("profileModal");
 
     $("profileContent").innerHTML = `
@@ -1568,7 +1733,7 @@ document.addEventListener("DOMContentLoaded", () => {
               <p style="font-size:12px;opacity:0.78;margin:4px 0;">Category: <strong>${escapeHTML(categoryInfo.label || "Not specified")}${categoryInfo.isOther ? " (Другое)" : ""}</strong> · Submitted: ${escapeHTML(timeAgo(sub.created_at))}</p>
               ${cleanNotes ? `<p style="font-size:12px;margin:4px 0;">${escapeHTML(cleanNotes)}</p>` : ""}
               ${status === "rejected" ? renderRejectReason(sub.reject_reason) : ""}
-              ${videoUrl ? `<p style="margin:6px 0 0;"><a href="${escapeHTML(videoUrl)}" target="_blank" rel="noopener noreferrer">OPEN VIDEO</a></p>` : ""}
+              ${renderVideoPreviewHTML(videoUrl)}
               ${isAdmin() && status === "pending" ? `
                 <div class="profile-submission-actions">
                   <button type="button" class="primary-btn profile-accept-sub-btn" data-submission-id="${escapeHTML(sub.id)}">ACCEPT</button>
@@ -1676,7 +1841,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             await loadData();
             const refreshed = players.find(p => String(p.id) === String(player.id));
-            if (refreshed) await openPlayerProfile(refreshed);
+            if (refreshed) await openPlayerProfile(refreshed, { preserveScroll: true });
           } catch (err) {
             alert("Error updating submission: " + err.message);
           }
@@ -1699,7 +1864,7 @@ document.addEventListener("DOMContentLoaded", () => {
           if (error) throw error;
           await loadData();
           const updated = players.find(p => String(p.id) === String(player.id));
-          if (updated) await openPlayerProfile(updated);
+          if (updated) await openPlayerProfile(updated, { preserveScroll: true });
         } catch (error) {
           message("profileTikTokMessage", "Error: " + error.message);
         }
@@ -1741,7 +1906,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
           await loadData();
           const refreshed = players.find(p => String(p.id) === String(player.id));
-          if (refreshed) await openPlayerProfile(refreshed);
+          if (refreshed) await openPlayerProfile(refreshed, { preserveScroll: true });
         } catch (error) {
           message("profileCompletionMessage", "Error: " + error.message);
         } finally {
@@ -1769,13 +1934,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
             await loadData();
             const refreshed = players.find(p => String(p.id) === String(player.id));
-            if (refreshed) await openPlayerProfile(refreshed);
+            if (refreshed) await openPlayerProfile(refreshed, { preserveScroll: true });
           } catch (error) {
             alert("Error: " + error.message);
           } finally {
             button.disabled = false;
           }
         });
+      });
+    }
+
+    if (preserveScroll && scrollContainer) {
+      requestAnimationFrame(() => {
+        scrollContainer.scrollTop = prevScrollTop;
       });
     }
   }
@@ -1786,6 +1957,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function openElementProfile(element) {
     currentProfilePlayer = null;
+    saveProfileState(null);
     const videoUrl = safeVideoUrl(element.video_url);
     $("profileContent").innerHTML = `
       <div class="profile-header">
@@ -1845,7 +2017,7 @@ document.addEventListener("DOMContentLoaded", () => {
       closeModal("editPlayerModal");
       await loadData();
       const updated = players.find(p => String(p.id) === String(id));
-      if (updated) await openPlayerProfile(updated);
+      if (updated) await openPlayerProfile(updated, { preserveScroll: true });
     } catch (error) {
       message("editPlayerMessage", error.message);
     }
@@ -1861,6 +2033,7 @@ document.addEventListener("DOMContentLoaded", () => {
     closeModal("editPlayerModal");
     closeModal("profileModal");
     currentProfilePlayer = null;
+    saveProfileState(null);
     await loadData();
   });
 
@@ -1925,14 +2098,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const elementId = element.id;
     const pts = Number(element.points || 0);
 
-    // 1. Находим все комплишены этого элемента у игроков
     const { data: linkedCompletions, error: fetchErr } = await supabase
       .from("noomi_player_completions")
       .select("id, player_id")
       .eq("element_id", elementId);
     if (fetchErr) throw fetchErr;
 
-    // 2. Удаляем комплишены у всех игроков
     if (linkedCompletions?.length) {
       const { error: delCompErr } = await supabase
         .from("noomi_player_completions")
@@ -1940,7 +2111,6 @@ document.addEventListener("DOMContentLoaded", () => {
         .eq("element_id", elementId);
       if (delCompErr) throw delCompErr;
 
-      // 3. Пересчитываем очки и hardest затронутым игрокам
       const affectedPlayerIds = [...new Set(linkedCompletions.map(c => String(c.player_id)).filter(Boolean))];
       for (const playerId of affectedPlayerIds) {
         const player = players.find(p => String(p.id) === playerId);
@@ -1972,14 +2142,12 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    // 4. Отвязываем submissions, если они ссылаются на element_id
     await supabase
       .from("noomi_submissions")
       .update({ element_id: null })
       .eq("element_id", elementId)
       .then(() => {});
 
-    // 5. Удаляем сам элемент с сайта
     const { error: delErr } = await supabase
       .from("noomi_elements")
       .delete()
@@ -2143,10 +2311,13 @@ document.addEventListener("DOMContentLoaded", () => {
       updateAccountUI();
       await loadData();
       setupRealtime();
+      await restoreSavedProfileIfNeeded();
 
-      supabase.auth.onAuthStateChange(async (_event, session) => {
+      supabase.auth.onAuthStateChange(async (event, session) => {
         currentUser = session?.user || null;
-        if (currentUser) await ensurePlayerProfile(currentUser).catch(() => {});
+        if (event === "SIGNED_IN" && currentUser) {
+          await ensurePlayerProfile(currentUser).catch(() => {});
+        }
         updateAccountUI();
         await loadData();
       });
