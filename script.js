@@ -157,14 +157,12 @@ document.addEventListener("DOMContentLoaded", () => {
     return `<p style="margin:6px 0 0;"><a href="${escapeHTML(safe)}" target="_blank" rel="noopener noreferrer">OPEN VIDEO ↗</a></p>`;
   }
 
-  // Не закрывать профиль при кликах внутри видеоплеера
   $("profileModal")?.addEventListener("click", event => {
     if (event.target.closest("video") || event.target.closest(".inline-video-wrapper")) {
       event.stopPropagation();
     }
   });
 
-  // Сохранять прокрутку профиля и восстанавливать профиль при возврате из видео/галереи
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") {
       const sc = getProfileScrollContainer();
@@ -476,7 +474,6 @@ document.addEventListener("DOMContentLoaded", () => {
     return badges.length ? `<span class="player-badges">${badges.join("")}</span>` : "";
   }
 
-  // Защита от дублирования профиля при входе с двух устройств
   async function ensurePlayerProfile(user) {
     if (!user) return null;
     if (ensurePlayerProfilePromise) return ensurePlayerProfilePromise;
@@ -1668,7 +1665,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const completionData = completionsRes.data || [];
     const playerSubmissions = (allSubs.length ? allSubs : submissions).filter(sub => belongsToPlayer(sub, player));
-    const playerPendingCount = playerSubmissions.filter(isPendingSubmission).length;
+    const pendingSubmissions = playerSubmissions.filter(isPendingSubmission);
+    const playerPendingCount = pendingSubmissions.length;
     const completedElementIds = new Set(completionData.map(c => String(c.element_id)));
 
     let completedElements = [];
@@ -1713,6 +1711,17 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="profile-elements-section" id="profileSubmissionsSection">
         <h3>SUBMISSIONS · ${playerSubmissions.length}</h3>
         <p style="font-size:12px;opacity:0.78;margin:4px 0 12px;">Pending: <strong>${playerPendingCount}</strong> · Total: <strong>${playerSubmissions.length}</strong></p>
+        ${isAdmin() && pendingSubmissions.length ? `
+          <div class="profile-bulk-actions" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:rgba(105,183,255,0.08);border:1px solid rgba(143,202,255,0.22);">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;cursor:pointer;">
+              <input type="checkbox" id="profileSelectAllPendingBtn">
+              SELECT ALL PENDING (${pendingSubmissions.length})
+            </label>
+            <button type="button" class="primary-btn" id="profileAcceptSelectedBtn" disabled style="padding:7px 12px;font-size:12px;">
+              ACCEPT SELECTED (0)
+            </button>
+          </div>
+        ` : ""}
         ${playerSubmissions.length ? playerSubmissions.map(sub => {
           const status = String(sub.status || "pending").toLowerCase();
           const statusLabel = { pending: "PENDING", accepted: "ACCEPTED", rejected: "REJECTED" }[status] || status.toUpperCase();
@@ -1724,7 +1733,10 @@ document.addEventListener("DOMContentLoaded", () => {
           return `
             <div class="profile-submission-card" data-submission-id="${escapeHTML(sub.id)}">
               <div class="profile-submission-top">
-                <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  ${isAdmin() && status === "pending" ? `
+                    <input type="checkbox" class="profile-sub-checkbox" data-submission-id="${escapeHTML(sub.id)}" aria-label="Select submission ${escapeHTML(elName)}">
+                  ` : ""}
                   <strong>${escapeHTML(elName)}</strong>
                   ${categoryInfo.label ? `<span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:800;background:rgba(105,183,255,.14);border:1px solid rgba(105,183,255,.28);color:#cbe7ff;">${escapeHTML(categoryInfo.label)}${categoryInfo.isOther ? " · ДРУГОЕ" : ""}</span>` : ""}
                 </div>
@@ -1815,6 +1827,88 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
 
     if (isAdmin()) {
+      const checkboxes = Array.from(document.querySelectorAll(".profile-sub-checkbox"));
+      const selectAllBtn = $("profileSelectAllPendingBtn");
+      const acceptSelectedBtn = $("profileAcceptSelectedBtn");
+
+      const syncBulkSelectionUI = () => {
+        const checkedCount = checkboxes.filter(cb => cb.checked).length;
+        if (acceptSelectedBtn) {
+          acceptSelectedBtn.textContent = `ACCEPT SELECTED (${checkedCount})`;
+          acceptSelectedBtn.disabled = checkedCount === 0;
+        }
+        if (selectAllBtn) {
+          selectAllBtn.checked = checkboxes.length > 0 && checkedCount === checkboxes.length;
+          selectAllBtn.indeterminate = checkedCount > 0 && checkedCount < checkboxes.length;
+        }
+      };
+
+      checkboxes.forEach(cb => cb.addEventListener("change", syncBulkSelectionUI));
+
+      selectAllBtn?.addEventListener("change", () => {
+        checkboxes.forEach(cb => {
+          cb.checked = selectAllBtn.checked;
+        });
+        syncBulkSelectionUI();
+      });
+
+      acceptSelectedBtn?.addEventListener("click", async () => {
+        const selectedIds = checkboxes.filter(cb => cb.checked).map(cb => cb.dataset.submissionId);
+        if (!selectedIds.length) return;
+        if (!confirm(`Accept ${selectedIds.length} selected submission(s) for ${player.name}?`)) return;
+
+        const section = $("profileSubmissionsSection");
+        section?.querySelectorAll("button, input[type='checkbox']").forEach(el => (el.disabled = true));
+        acceptSelectedBtn.textContent = `ACCEPTING 0/${selectedIds.length}...`;
+
+        let acceptedCount = 0;
+        try {
+          for (const submissionId of selectedIds) {
+            const targetSub = playerSubmissions.find(s => String(s.id) === String(submissionId));
+            if (!targetSub || !isPendingSubmission(targetSub)) continue;
+
+            const latestPlayer = players.find(p => String(p.id) === String(player.id)) || player;
+            const matchedElement = targetSub.element_id
+              ? elements.find(e => String(e.id) === String(targetSub.element_id)) || null
+              : null;
+
+            await applyAcceptedSubmission({
+              submission: targetSub,
+              player: latestPlayer,
+              matchedElement,
+              customCategory: getSubmissionCategoryInfo(targetSub).key
+            });
+
+            const { error } = await supabase
+              .from("noomi_submissions")
+              .update({ status: "accepted", reject_reason: null })
+              .eq("id", submissionId);
+            if (error) throw error;
+
+            acceptedCount += 1;
+            acceptSelectedBtn.textContent = `ACCEPTING ${acceptedCount}/${selectedIds.length}...`;
+
+            const { data: freshPlayer } = await supabase
+              .from("noomi_players")
+              .select("*")
+              .eq("id", player.id)
+              .maybeSingle();
+            if (freshPlayer) {
+              players = players.map(p => (String(p.id) === String(player.id) ? freshPlayer : p));
+            }
+          }
+
+          await loadData();
+          const refreshed = players.find(p => String(p.id) === String(player.id));
+          if (refreshed) await openPlayerProfile(refreshed, { preserveScroll: true });
+        } catch (err) {
+          alert(`Accepted ${acceptedCount} of ${selectedIds.length}. Error: ${err.message}`);
+          await loadData();
+          const refreshed = players.find(p => String(p.id) === String(player.id));
+          if (refreshed) await openPlayerProfile(refreshed, { preserveScroll: true });
+        }
+      });
+
       document.querySelectorAll(".profile-accept-sub-btn, .profile-reject-sub-btn").forEach(btn => {
         btn.addEventListener("click", async () => {
           const submissionId = btn.dataset.submissionId;
