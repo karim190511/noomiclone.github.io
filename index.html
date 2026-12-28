@@ -4,28 +4,28 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="google-site-verification" content="fLuzzc5SoGCiKedeYbxysxK">
-  <title>Global NoomiPlayer List · v1.0.7</title>
-  <link rel="stylesheet" href="style.css?v=1.0.7">
+  <title>Global NoomiPlayer List · v1.0.8</title>
+  <link rel="stylesheet" href="style.css?v=1.0.8">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5843759068830952"
      crossorigin="anonymous"></script>
 
   <style>
     .skin-upload-preview {
       display:block;width:150px;height:150px;object-fit:contain;
-      background:radial-gradient(circle at 50% 20%, rgba(105,183,255,.18), #09101c 75%);
-      border:1px solid rgba(245,196,81,.32);border-radius:14px;padding:10px;margin:12px 0;
-      box-shadow:0 12px 28px rgba(0,0,0,.38);
+      background:radial-gradient(circle at 50% 20%, rgba(41,240,212,.24), #0a0e1f 75%);
+      border:1px solid rgba(255,209,102,.42);border-radius:16px;padding:10px;margin:12px 0;
+      box-shadow:0 14px 32px rgba(0,0,0,.48);
     }
     .player-skin-image {
       position:relative;z-index:2;width:100%;height:100%;object-fit:contain;display:block;
-      filter:drop-shadow(0 12px 24px rgba(0,0,0,.48));
+      filter:drop-shadow(0 14px 26px rgba(0,0,0,.56));
     }
     .skin-upload-label {
       display:block;margin-top:12px;margin-bottom:7px;
-      font-size:12px;font-weight:800;letter-spacing:.6px;color:#ffe699;
+      font-size:12px;font-weight:800;letter-spacing:.6px;color:var(--gold);
     }
     .skin-upload-note {
-      font-size:12px;opacity:.78;margin-top:6px;color:var(--muted);
+      font-size:12px;opacity:.82;margin-top:6px;color:var(--muted);
     }
     .skin-placeholder {
       width:100%;height:100%;
@@ -41,24 +41,24 @@
     }
     .badge-submissions {
       display:inline-flex;align-items:center;
-      background:linear-gradient(135deg, #ff3347, #b91c2e);
+      background:linear-gradient(135deg, var(--red), #b51763);
       color:#fff;font-size:10px;font-weight:800;letter-spacing:.06em;
       padding:3px 9px;border-radius:999px;line-height:1.25;text-transform:uppercase;
-      box-shadow:0 4px 14px rgba(255,51,71,.36);
+      box-shadow:0 4px 16px rgba(255,77,141,.42);
     }
     .badge-new {
       display:inline-flex;align-items:center;
-      background:linear-gradient(135deg, #2ec46d, #197a43);
-      color:#fff;font-size:10px;font-weight:800;letter-spacing:.06em;
+      background:linear-gradient(135deg, var(--ice), #11998e);
+      color:#070b16;font-size:10px;font-weight:900;letter-spacing:.06em;
       padding:3px 9px;border-radius:999px;line-height:1.25;text-transform:uppercase;
-      box-shadow:0 4px 14px rgba(46,196,109,.35);
+      box-shadow:0 4px 16px rgba(41,240,212,.38);
     }
 
     .submit-field-group {
       margin-bottom:12px;
     }
     .submit-field-group label {
-      display:block;margin-bottom:6px;font-size:12px;font-weight:700;color:#ffe699;
+      display:block;margin-bottom:6px;font-size:12px;font-weight:700;color:var(--gold);
     }
     .submit-field-group select,
     .submit-field-group input[type="text"],
@@ -73,8 +73,8 @@
       flex:1;padding:10px 12px;
     }
     .video-source-btn.is-active {
-      border-color:rgba(245,196,81,.78);
-      background:linear-gradient(135deg, rgba(245,196,81,.22), rgba(229,56,74,.22));
+      border-color:rgba(255,209,102,.88);
+      background:linear-gradient(135deg, rgba(255,209,102,.28), rgba(41,240,212,.24));
       color:#fff;
     }
     .submit-rules-label {
@@ -86,16 +86,16 @@
     }
 
     .profile-submission-card {
-      border:1px solid rgba(245,196,81,.2);
+      border:1px solid rgba(41,240,212,.32);
       border-left:4px solid var(--gold);
       border-radius:14px;padding:13px 14px;margin-bottom:10px;
-      background:linear-gradient(155deg, rgba(18,31,51,.88), rgba(8,14,24,.95));
+      background:linear-gradient(155deg, rgba(25,34,66,.92), rgba(9,13,28,.97));
       transition:border-color .18s, background .18s;
     }
     .profile-submission-card:has(.profile-sub-checkbox:checked) {
-      border-color:rgba(255,51,71,.65);
-      border-left-color:#ff3347;
-      background:linear-gradient(155deg, rgba(64,18,28,.75), rgba(14,16,28,.96));
+      border-color:rgba(255,77,141,.8);
+      border-left-color:var(--red);
+      background:linear-gradient(155deg, rgba(96,22,56,.82), rgba(14,14,30,.98));
     }
     .profile-submission-top {
       display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;
@@ -106,15 +106,16 @@
 
     .edit-element-btn {
       padding:4px 9px;border-radius:7px;font-size:10px;font-weight:800;
-      border:1px solid rgba(245,196,81,.45);
-      background:rgba(245,196,81,.14);color:#ffe699;
+      border:1px solid rgba(255,209,102,.65);
+      background:linear-gradient(135deg, rgba(255,209,102,.25), rgba(255,77,141,.22));
+      color:#fff3c4;
     }
     .edit-element-btn:hover {
-      background:rgba(245,196,81,.26);
+      filter:brightness(1.18);
     }
 
     .site-credits a {
-      color:#9ad1ff;text-decoration:none;
+      color:var(--ice);text-decoration:none;
     }
     .site-credits a:hover {
       color:var(--gold);text-decoration:underline;
@@ -717,11 +718,11 @@
       <p>Сотрудничество: <a href="mailto:karim190511@gmail.com">karim190511@gmail.com</a></p>
     </div>
 
-    <div class="site-version-badge">v1.0.7</div>
+    <div class="site-version-badge">v1.0.8</div>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./script.js?v=1.0.7"></script>
+  <script src="./script.js?v=1.0.8"></script>
 
   <script>
     (function () {
