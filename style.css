@@ -219,7 +219,7 @@ button:disabled {
 }
 
 /* ==========================================
-   HOME SCREEN (DARK BLUE + RED & WHITE)
+   HOME SCREEN (WINTER SHOWCASE)
    ========================================== */
 
 .home-page, .list-page {
@@ -260,7 +260,7 @@ button:disabled {
 }
 
 .home-hero::before {
-  content: "❄  NEW YEAR EDITION  ❄  RED & WHITE  ❄";
+  content: "❄  NEW YEAR EDITION  ❄  WINTER BUILD  ❄";
   position: absolute;
   top: 16px;
   left: 50%;
