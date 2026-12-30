@@ -368,7 +368,7 @@ document.addEventListener("DOMContentLoaded", () => {
       summaryBox.id = "adminSubmissionsOverview";
       summaryBox.style.cssText =
         "margin: 12px 0 18px; padding: 14px 16px; border-radius: 12px; " +
-        "background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(245, 196, 81, 0.24);";
+        "background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(217, 27, 36, 0.35);";
       const titleEl = modalContainer.querySelector("h2, h3");
       if (titleEl) titleEl.insertAdjacentElement("afterend", summaryBox);
       else modalContainer.prepend(summaryBox);
@@ -382,7 +382,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <div style="font-size:11px;opacity:0.65;margin-top:4px;">Модерация заявок перенесена в профили игроков.</div>
         </div>
         <div style="display:flex;gap:12px;">
-          <div style="padding:8px 12px;border-radius:8px;background:rgba(245,196,81,0.14);border:1px solid rgba(245,196,81,0.35);text-align:center;">
+          <div style="padding:8px 12px;border-radius:8px;background:rgba(217,27,36,0.18);border:1px solid rgba(217,27,36,0.45);text-align:center;">
             <div style="font-size:10px;opacity:0.8;font-weight:700;">PENDING</div>
             <div style="font-size:18px;font-weight:800;">${pending}</div>
           </div>
@@ -1004,7 +1004,7 @@ document.addEventListener("DOMContentLoaded", () => {
       let summaryEl = $("accountSummaryBox");
       if (!summaryEl) {
         summaryEl = document.createElement("div"); summaryEl.id = "accountSummaryBox";
-        summaryEl.style.cssText = "margin:0 0 16px;padding:14px 16px;border-radius:12px;background:rgba(245,196,81,0.08);border:1px solid rgba(245,196,81,0.25);";
+        summaryEl.style.cssText = "margin:0 0 16px;padding:14px 16px;border-radius:12px;background:rgba(217,27,36,0.12);border:1px solid rgba(217,27,36,0.35);";
         const listEl = $("mySubmissionsList");
         if (listEl) modalBox.insertBefore(summaryEl, listEl);
       }
@@ -1014,7 +1014,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
           <div>
             <div style="font-size:11px;letter-spacing:0.08em;opacity:0.7;font-weight:700;">SIGNED IN AS</div>
-            <div style="font-size:18px;font-weight:900;color:#ffe699;">${escapeHTML(nick)}</div>
+            <div style="font-size:18px;font-weight:900;color:#ffffff;">${escapeHTML(nick)}</div>
             <div style="font-size:12px;opacity:0.8;margin-top:2px;">${escapeHTML(currentUser.email || "")}</div>
             ${myPlayer ? `<div style="font-size:12px;margin-top:6px;">Rank: <strong>#${playerRank(myPlayer)}</strong> · Points: <strong>${Number(myPlayer.points || 0)}</strong></div>` : ""}
             ${tiktokUrl ? `<div style="font-size:12px;margin-top:4px;"><a href="${escapeHTML(tiktokUrl)}" target="_blank" rel="noopener noreferrer">TikTok profile ↗</a></div>` : ""}
@@ -1186,7 +1186,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const listItems = getListElements(customCategory);
       const nextRank = listItems.length ? Math.max(...listItems.map(e => Number(e.rank_position || 0))) + 1 : 1;
       const { data: created, error: createErr } = await supabase.from("noomi_elements")
-        .insert({ name: elementName, list_type: customCategory, creator: player.name || "Player", points: 0, tier: "CUSTOM", rank_position: nextRank, video_url: videoUrl || null })
+        .insert({ name: elementName, list_type: customCategory, creator: null, points: 0, tier: null, rank_position: nextRank, video_url: videoUrl || null })
         .select().single();
       if (!createErr && created) {
         resolvedElement = created;
@@ -1258,7 +1258,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <h3>SUBMISSIONS · ${playerSubmissions.length}</h3>
         <p style="font-size:12px;opacity:0.78;margin:4px 0 12px;">Pending: <strong>${pendingSubmissions.length}</strong> · Total: <strong>${playerSubmissions.length}</strong></p>
         ${isAdmin() && pendingSubmissions.length ? `
-          <div class="profile-bulk-actions" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:rgba(245,196,81,0.09);border:1px solid rgba(245,196,81,0.28);">
+          <div class="profile-bulk-actions" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:rgba(217,27,36,0.12);border:1px solid rgba(217,27,36,0.35);">
             <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;cursor:pointer;">
               <input type="checkbox" id="profileSelectAllPendingBtn">
               SELECT ALL PENDING (${pendingSubmissions.length})
@@ -1279,7 +1279,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                   ${isAdmin() && status === "pending" ? `<input type="checkbox" class="profile-sub-checkbox" data-submission-id="${escapeHTML(sub.id)}">` : ""}
                   <strong>${escapeHTML(elName)}</strong>
-                  ${categoryInfo.label ? `<span style="display:inline-block;margin-left:4px;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:800;background:rgba(245,196,81,.14);border:1px solid rgba(245,196,81,.32);color:#ffe699;">${escapeHTML(categoryInfo.label)}${categoryInfo.isOther ? " · ДРУГОЕ" : ""}</span>` : ""}
+                  ${categoryInfo.label ? `<span style="display:inline-block;margin-left:4px;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:800;background:rgba(217,27,36,.18);border:1px solid rgba(217,27,36,.42);color:#ffffff;">${escapeHTML(categoryInfo.label)}${categoryInfo.isOther ? " · ДРУГОЕ" : ""}</span>` : ""}
                 </div>
                 <span class="submission-status-badge submission-status-${escapeHTML(status)}">${escapeHTML(statusLabel)}</span>
               </div>
@@ -1347,7 +1347,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (!groupElements.length) return "";
                 return `<optgroup label="${escapeHTML(listNames[type])}">${groupElements.map(el => {
                   const alreadyAdded = completedElementIds.has(String(el.id));
-                  return `<option value="${escapeHTML(el.id)}" ${alreadyAdded ? "disabled" : ""}>${alreadyAdded ? "✓ ADDED" : "+ NOT COMPLETED"} — ${escapeHTML(el.name)} — ${escapeHTML(el.tier || "-")} — ${Number(el.points || 0)} pts</option>`;
+                  return `<option value="${escapeHTML(el.id)}" ${alreadyAdded ? "disabled" : ""}>${alreadyAdded ? "✓ ADDED" : "+ NOT COMPLETED"} — ${escapeHTML(el.name)} — ${escapeHTML(el.tier || "")} — ${Number(el.points || 0)} pts</option>`;
                 }).join("")}</optgroup>`;
               }).join("")}
             </select>
@@ -1521,12 +1521,12 @@ document.addEventListener("DOMContentLoaded", () => {
       </div>
       <div class="profile-stats">
         <div class="profile-stat-box"><label>POINTS</label><strong>${Number(element.points || 0)}</strong></div>
-        <div class="profile-stat-box"><label>TIER</label><strong>${escapeHTML(element.tier || "-")}</strong></div>
+        <div class="profile-stat-box"><label>TIER</label><strong>${escapeHTML(element.tier || "")}</strong></div>
         <div class="profile-stat-box"><label>RANK</label><strong>${escapeHTML(element.rank_position ?? "-")}</strong></div>
       </div>
       <div class="profile-elements-section">
         <h3>ELEMENT INFORMATION</h3>
-        <div class="completed-group"><p><strong>CREATOR</strong></p><p>${escapeHTML(element.creator || "-")}</p></div>
+        <div class="completed-group"><p><strong>CREATOR</strong></p><p>${escapeHTML(element.creator || "")}</p></div>
         ${videoUrl ? `<div class="completed-group"><p><strong>VIDEO</strong></p><p><a href="${escapeHTML(videoUrl)}" target="_blank" rel="noopener noreferrer">OPEN VIDEO</a></p></div>` : ""}
       </div>
       <div class="profile-admin-actions">
@@ -1581,8 +1581,8 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const pointsDelta = nextPoints - Number(existing.points || 0);
       const { error: updErr } = await supabase.from("noomi_elements").update({
-        list_type: nextList, name: nextName, creator: nextCreator,
-        points: nextPoints, tier: nextTier, video_url: nextVideoUrl
+        list_type: nextList, name: nextName, creator: nextCreator || null,
+        points: nextPoints, tier: nextTier || null, video_url: nextVideoUrl
       }).eq("id", elementId);
       if (updErr) throw updErr;
 
@@ -1681,9 +1681,9 @@ document.addEventListener("DOMContentLoaded", () => {
         <tr>
           <td>${index + 1}</td>
           <td class="name-cell">${elementName}<button type="button" class="element-info-btn" data-element-id="${escapeHTML(element.id)}">INFO</button></td>
-          <td>${escapeHTML(element.creator || "-")}</td>
+          <td>${escapeHTML(element.creator || "")}</td>
           <td>${Number(element.points || 0)}</td>
-          <td>${escapeHTML(element.tier || "-")}</td>
+          <td>${escapeHTML(element.tier || "")}</td>
           <td>
             ${videoUrl ? `<a href="${escapeHTML(videoUrl)}" target="_blank" rel="noopener noreferrer">VIDEO</a>` : "-"}
             ${isAdmin() ? `
@@ -1808,8 +1808,8 @@ document.addEventListener("DOMContentLoaded", () => {
     message("adminElementMessage", "Adding element...");
     try {
       const { error } = await supabase.from("noomi_elements").insert({
-        name: $("adminElementName").value.trim(), list_type: selectedType, creator: $("adminElementCreator").value.trim(),
-        points: Number($("adminElementPoints").value), tier: $("adminElementTier").value.trim(), rank_position: nextRank, video_url: videoUrl
+        name: $("adminElementName").value.trim(), list_type: selectedType, creator: $("adminElementCreator").value.trim() || null,
+        points: Number($("adminElementPoints").value), tier: $("adminElementTier").value.trim() || null, rank_position: nextRank, video_url: videoUrl
       });
       if (error) throw error;
       await loadData(); await syncElementRankByPoints(selectedType); await loadData();
