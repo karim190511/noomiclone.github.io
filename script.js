@@ -278,6 +278,82 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function normalizeName(value) { return String(value || "").trim().toLowerCase(); }
 
+  // ==========================================
+  // STORAGE VIDEO AUTO-CLEANUP
+  // ==========================================
+
+  function extractStoragePath(videoUrl, bucket = SUBMISSION_VIDEO_BUCKET) {
+    if (!videoUrl) return null;
+    const raw = String(videoUrl).trim();
+    if (!raw) return null;
+
+    const publicMarker = `/storage/v1/object/public/${bucket}/`;
+    const signMarker = `/storage/v1/object/sign/${bucket}/`;
+    const authMarker = `/storage/v1/object/authenticated/${bucket}/`;
+
+    for (const marker of [publicMarker, signMarker, authMarker]) {
+      const idx = raw.indexOf(marker);
+      if (idx !== -1) {
+        return decodeURIComponent(raw.slice(idx + marker.length).split("?")[0]);
+      }
+    }
+
+    if (!/^https?:\/\//i.test(raw) && !raw.includes("://")) {
+      return raw.replace(/^\/+/, "").split("?")[0] || null;
+    }
+
+    return null;
+  }
+
+  function isExternalTikTokUrl(url) {
+    const safe = safeVideoUrl(url);
+    if (!safe) return false;
+    try {
+      const host = new URL(safe).hostname.toLowerCase();
+      return host === "tiktok.com" || host.endsWith(".tiktok.com");
+    } catch {
+      return false;
+    }
+  }
+
+  async function cleanupSubmissionVideo(submission) {
+    if (!submission) return;
+
+    const rawUrl = submission.video_url || submission.tiktok || "";
+    const filePath =
+      submission.video_storage_path ||
+      extractStoragePath(rawUrl, SUBMISSION_VIDEO_BUCKET);
+
+    if (!filePath) return;
+
+    const { error: removeError } = await supabase.storage
+      .from(SUBMISSION_VIDEO_BUCKET)
+      .remove([filePath]);
+
+    if (removeError) {
+      console.warn("Не удалось удалить видео из Storage:", removeError.message);
+      return;
+    }
+
+    const fallbackUrl = isExternalTikTokUrl(submission.external_video_url)
+      ? safeVideoUrl(submission.external_video_url)
+      : (isExternalTikTokUrl(submission.tiktok) ? safeVideoUrl(submission.tiktok) : null);
+
+    const updatePayload = { video_url: fallbackUrl };
+    if ("video_storage_path" in submission) {
+      updatePayload.video_storage_path = null;
+    }
+
+    const { error: updateError } = await supabase
+      .from("noomi_submissions")
+      .update(updatePayload)
+      .eq("id", submission.id);
+
+    if (updateError) {
+      console.warn("Не удалось очистить ссылку на удалённое видео в заявке:", updateError.message);
+    }
+  }
+
   function getSubmissionCategoryInfo(sub) {
     if (!sub) return { key: null, label: null, isOther: false };
     let key = sub.list_type && listNames[sub.list_type] ? sub.list_type : null;
@@ -1387,6 +1463,7 @@ document.addEventListener("DOMContentLoaded", () => {
             await applyAcceptedSubmission({ submission: targetSub, player: latestPlayer, matchedElement, customCategory: getSubmissionCategoryInfo(targetSub).key });
             const { error } = await supabase.from("noomi_submissions").update({ status: "accepted", reject_reason: null }).eq("id", submissionId);
             if (error) throw error;
+            await cleanupSubmissionVideo(targetSub);
             acceptedCount += 1;
             acceptSelectedBtn.textContent = `ACCEPTING ${acceptedCount}/${selectedIds.length}...`;
             const { data: freshPlayer } = await supabase.from("noomi_players").select("*").eq("id", player.id).maybeSingle();
@@ -1417,6 +1494,7 @@ document.addEventListener("DOMContentLoaded", () => {
               await applyAcceptedSubmission({ submission: targetSub, player, matchedElement, customCategory: getSubmissionCategoryInfo(targetSub).key });
               const { error } = await supabase.from("noomi_submissions").update({ status: "accepted", reject_reason: null }).eq("id", submissionId);
               if (error) throw error;
+              await cleanupSubmissionVideo(targetSub);
             } else {
               const reason = prompt("Enter rejection reason (visible to the player):");
               if (reason === null) { card?.querySelectorAll("button").forEach(b => (b.disabled = false)); btn.textContent = "REJECT"; return; }
