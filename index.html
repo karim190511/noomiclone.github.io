@@ -12,8 +12,8 @@
   <style>
     .skin-upload-preview {
       display:block;width:150px;height:150px;object-fit:contain;
-      background:radial-gradient(circle at 50% 20%, rgba(41,240,212,.24), #0a0e1f 75%);
-      border:1px solid rgba(255,209,102,.42);border-radius:16px;padding:10px;margin:12px 0;
+      background:radial-gradient(circle at 50% 20%, rgba(217,27,36,.16), #12151c 75%);
+      border:1px solid rgba(255,255,255,.28);border-radius:16px;padding:10px;margin:12px 0;
       box-shadow:0 14px 32px rgba(0,0,0,.48);
     }
     .player-skin-image {
@@ -22,7 +22,7 @@
     }
     .skin-upload-label {
       display:block;margin-top:12px;margin-bottom:7px;
-      font-size:12px;font-weight:800;letter-spacing:.6px;color:var(--gold);
+      font-size:12px;font-weight:800;letter-spacing:.6px;color:var(--accent);
     }
     .skin-upload-note {
       font-size:12px;opacity:.82;margin-top:6px;color:var(--muted);
@@ -41,24 +41,24 @@
     }
     .badge-submissions {
       display:inline-flex;align-items:center;
-      background:linear-gradient(135deg, var(--red), #b51763);
+      background:linear-gradient(135deg, #d91b24, #8f0d14);
       color:#fff;font-size:10px;font-weight:800;letter-spacing:.06em;
       padding:3px 9px;border-radius:999px;line-height:1.25;text-transform:uppercase;
-      box-shadow:0 4px 16px rgba(255,77,141,.42);
+      box-shadow:0 4px 16px rgba(217,27,36,.38);
     }
     .badge-new {
       display:inline-flex;align-items:center;
-      background:linear-gradient(135deg, var(--ice), #11998e);
-      color:#070b16;font-size:10px;font-weight:900;letter-spacing:.06em;
+      background:linear-gradient(135deg, #ffffff, #dbe6f2);
+      color:#14171c;font-size:10px;font-weight:900;letter-spacing:.06em;
       padding:3px 9px;border-radius:999px;line-height:1.25;text-transform:uppercase;
-      box-shadow:0 4px 16px rgba(41,240,212,.38);
+      box-shadow:0 4px 16px rgba(255,255,255,.28);
     }
 
     .submit-field-group {
       margin-bottom:12px;
     }
     .submit-field-group label {
-      display:block;margin-bottom:6px;font-size:12px;font-weight:700;color:var(--gold);
+      display:block;margin-bottom:6px;font-size:12px;font-weight:700;color:var(--accent);
     }
     .submit-field-group select,
     .submit-field-group input[type="text"],
@@ -73,8 +73,8 @@
       flex:1;padding:10px 12px;
     }
     .video-source-btn.is-active {
-      border-color:rgba(255,209,102,.88);
-      background:linear-gradient(135deg, rgba(255,209,102,.28), rgba(41,240,212,.24));
+      border-color:#d91b24;
+      background:linear-gradient(135deg, rgba(217,27,36,.26), rgba(255,255,255,.16));
       color:#fff;
     }
     .submit-rules-label {
@@ -82,20 +82,20 @@
       font-size:12px;line-height:1.45;margin:12px 0;cursor:pointer;color:var(--muted);
     }
     .submit-rules-label input[type="checkbox"] {
-      margin-top:2px;flex-shrink:0;accent-color:var(--gold);
+      margin-top:2px;flex-shrink:0;accent-color:#d91b24;
     }
 
     .profile-submission-card {
-      border:1px solid rgba(41,240,212,.32);
-      border-left:4px solid var(--gold);
+      border:1px solid rgba(217,27,36,.32);
+      border-left:4px solid #d91b24;
       border-radius:14px;padding:13px 14px;margin-bottom:10px;
-      background:linear-gradient(155deg, rgba(25,34,66,.92), rgba(9,13,28,.97));
+      background:linear-gradient(155deg, rgba(36,16,20,.92), rgba(14,16,22,.97));
       transition:border-color .18s, background .18s;
     }
     .profile-submission-card:has(.profile-sub-checkbox:checked) {
-      border-color:rgba(255,77,141,.8);
-      border-left-color:var(--red);
-      background:linear-gradient(155deg, rgba(96,22,56,.82), rgba(14,14,30,.98));
+      border-color:#d91b24;
+      border-left-color:#ffffff;
+      background:linear-gradient(155deg, rgba(128,18,26,.86), rgba(18,14,18,.98));
     }
     .profile-submission-top {
       display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;
@@ -106,24 +106,24 @@
 
     .edit-element-btn {
       padding:4px 9px;border-radius:7px;font-size:10px;font-weight:800;
-      border:1px solid rgba(255,209,102,.65);
-      background:linear-gradient(135deg, rgba(255,209,102,.25), rgba(255,77,141,.22));
-      color:#fff3c4;
+      border:1px solid rgba(217,27,36,.75);
+      background:linear-gradient(135deg, rgba(217,27,36,.25), rgba(255,255,255,.12));
+      color:#ffffff;
     }
     .edit-element-btn:hover {
-      filter:brightness(1.18);
+      filter:brightness(1.15);
     }
 
     .site-credits a {
-      color:var(--ice);text-decoration:none;
+      color:#ffffff;text-decoration:none;
     }
     .site-credits a:hover {
-      color:var(--gold);text-decoration:underline;
+      color:#ffb3b8;text-decoration:underline;
     }
   </style>
 </head>
 
-<body>
+<body class="theme-rw theme-ny">
   <header class="topbar">
     <button id="menuBtn" class="menu-btn" aria-label="Menu">☰</button>
     <div class="logo" id="logo">NOOMI<span>LIST</span></div>
@@ -168,7 +168,7 @@
   <main>
     <section id="homePage" class="home-page">
       <section class="home-hero">
-        <div class="hero-season-pill" data-i18n="hero_pill">🎄 NEW YEAR EDITION · v1.0.7</div>
+        <div class="hero-season-pill" data-i18n="hero_pill">🎄 NEW YEAR EDITION · v1.0.8</div>
         <h1>NOOMI<span>PLAYER LIST</span></h1>
         <p data-i18n="hero_desc">Official global leaderboard for NoomiPlayer tricks, categories, and verified completions.</p>
 
@@ -192,7 +192,7 @@
             <span data-i18n="metric_categories">CATEGORIES</span>
           </div>
           <div class="hero-metric">
-            <strong>v1.0.7</strong>
+            <strong>v1.0.8</strong>
             <span data-i18n="metric_build">NEW YEAR BUILD</span>
           </div>
         </div>
@@ -360,7 +360,7 @@
         </div>
         <div class="info-modal-card">
           <h3 data-i18n="build_heading">BUILD & SEASON</h3>
-          <p>Version: <strong>1.0.7</strong> · New Year Season Edition (Dec 2026)</p>
+          <p>Version: <strong>1.0.8</strong> · New Year Season Edition (Dec 2026)</p>
         </div>
       </div>
 
@@ -722,7 +722,7 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./script.js?v=1.0.9"></script>
+  <script src="./script.js?v=1.0.8"></script>
 
   <script>
     (function () {
@@ -739,7 +739,7 @@
           nav_contacts: 'Contacts',
           nav_signin: 'Sign in',
           nav_signup: 'Sign up',
-          hero_pill: '🎄 NEW YEAR EDITION · v1.0.7',
+          hero_pill: '🎄 NEW YEAR EDITION · v1.0.8',
           hero_desc: 'Official global leaderboard for NoomiPlayer tricks, categories, and verified completions.',
           explore_ranking: 'EXPLORE RANKING',
           browse_elements: 'BROWSE ELEMENTS',
@@ -774,7 +774,7 @@
           nav_contacts: 'Контакты',
           nav_signin: 'Войти',
           nav_signup: 'Регистрация',
-          hero_pill: '🎄 НОВОГОДНЯЯ СБОРКА · v1.0.7',
+          hero_pill: '🎄 НОВОГОДНЯЯ СБОРКА · v1.0.8',
           hero_desc: 'Официальный глобальный рейтинг трюков, категорий и подтверждённых прохождений NoomiPlayer.',
           explore_ranking: 'ОТКРЫТЬ РЕЙТИНГ',
           browse_elements: 'СПИСОК ЭЛЕМЕНТОВ',
@@ -809,7 +809,7 @@
           nav_contacts: 'Contacts',
           nav_signin: 'Connexion',
           nav_signup: 'Inscription',
-          hero_pill: '🎄 ÉDITION NOUVEL AN · v1.0.7',
+          hero_pill: '🎄 ÉDITION NOUVEL AN · v1.0.8',
           hero_desc: 'Classement mondial officiel des tricks, catégories et validations NoomiPlayer.',
           explore_ranking: 'VOIR LE CLASSEMENT',
           browse_elements: 'VOIR LES ÉLÉMENTS',
